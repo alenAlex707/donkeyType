@@ -1,0 +1,43 @@
+# AGENTS.md
+
+## Project
+Browser typing-race game: Monkeytype-style typing, with a 3D car race in Three.js
+where typing progress drives the car. Multiplayer comes later via a FastAPI
+WebSocket server (server is the authority).
+
+## Stack
+- Vanilla JavaScript (ES modules), Vite, `three`
+- No React, no react-three-fiber, no other 3D wrappers
+- No new dependencies without asking first
+
+## Architecture rules
+1. The typing engine (`src/engine/`) and the 3D scene (`src/scene/`) are separate.
+   - `src/scene/` never imports from `src/engine/`, and vice versa.
+   - They communicate only through `progress` (a number from 0 to 1), wired
+     together in `src/main.js`.
+2. The engine never imports Three.js.
+3. Input handling is decoupled from rendering: keystroke handlers record events
+   with timestamps; the render loop only reads state.
+4. Use delta time for anything time-based. Nothing may depend on frame rate.
+
+## Code style
+- The owner is learning Three.js and will read this code. Add short comments
+  explaining WHY, not what.
+- Small functions, one responsibility per file.
+- No unused code, no speculative features, no placeholder abstractions.
+
+## Workflow
+- Work on exactly the phase named in the prompt. Do not start the next phase.
+- Read existing files and match their structure before writing new code.
+- Make the commits listed in the prompt, using the given messages.
+- When finished: stop, then report the file tree, deviations from the prompt,
+  and any problems noticed.
+
+## Build phases
+0-1. Scaffold + Three.js basics (done)
+2. Closed-curve track, car, chase camera (timer-driven progress)
+3. Typing engine: passage, per-character state, backspace, WPM, accuracy
+4. Connect engine progress to car, smoothed speed, FOV/shake effects
+5. Keystroke logging, replay, ghost car
+6. Multiplayer: FastAPI WebSockets, opponent interpolation
+7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
