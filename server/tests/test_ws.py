@@ -1,0 +1,88 @@
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+
+
+def receive_until(socket, predicate):
+    for _ in range(100):
+        message = socket.receive_json()
+        if predicate(message):
+            return message
+    raise AssertionError("Expected WebSocket message did not arrive")
+
+
+def state_with(status):
+    return lambda message: message["type"] == "roomState" and message["status"] == status
+
+
+def test_two_clients_race_on_the_server_clock(monkeypatch):
+    clock = [10_000]
+    monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    with TestClient(main.app) as client, client.websocket_connect("/ws/test") as first:
+        first.send_text("{malformed")
+        first.send_bytes(b"unexpected binary frame")
+        first.send_json({"type": "other"})
+        first.send_json({"type": "join", "name": "Ada"})
+        welcome = first.receive_json()
+        assert welcome["type"] == "welcome"
+        first_id = welcome["playerId"]
+        lobby = receive_until(first, state_with("lobby"))
+        assert lobby["players"] == [{"id": first_id, "name": "Ada"}]
+        assert lobby["passage"] is None
+
+        with client.websocket_connect("/ws/test") as second:
+            second.send_json({"type": "join", "name": "Grace"})
+            welcome = second.receive_json()
+            assert welcome["type"] == "welcome"
+            second_id = welcome["playerId"]
+            assert second_id != first_id
+            joined = receive_until(second, state_with("lobby"))
+            assert [player["id"] for player in joined["players"]] == [first_id, second_id]
+
+            second.send_json({"type": "start"})
+            countdown = receive_until(first, state_with("countdown"))
+            assert countdown == receive_until(second, state_with("countdown"))
+            assert countdown["countdownMs"] == 3_000
+            text = countdown["passage"]["text"]
+            assert countdown["passage"]["id"]
+
+            clock[0] = 13_000
+            assert receive_until(first, state_with("racing"))["countdownMs"] == 0
+            receive_until(second, state_with("racing"))
+            empty = receive_until(first, lambda message: message["type"] == "snapshot")
+            assert [player["progress"] for player in empty["players"]] == [0, 0]
+
+            first.send_text("[malformed")
+            first.send_json({"type": "key", "key": text[:2]})
+            first.send_json({"type": "key", "key": text[0], "timestamp": 10**12, "progress": 1, "netWpm": 9999})
+            snapshot = receive_until(first, lambda message: (
+                message["type"] == "snapshot" and message["players"][0]["progress"] > 0
+            ))
+            assert snapshot["players"][0] == {
+                "id": first_id, "name": "Ada", "progress": 1 / len(text),
+                "finished": False, "netWpm": 0, "accuracy": 1,
+            }
+
+            clock[0] = 14_000
+            for key in text[1:]:
+                first.send_json({"type": "key", "key": key, "timestamp": -5})
+            completed = receive_until(first, lambda message: (
+                message["type"] == "snapshot" and message["players"][0]["finished"]
+            ))
+            assert completed["players"][0]["netWpm"] == pytest.approx((len(text) / 5) * 60)
+
+            clock[0] = 15_000
+            for key in text:
+                second.send_json({"type": "key", "key": key})
+            result = receive_until(first, lambda message: message["type"] == "finished")
+            assert result == receive_until(second, lambda message: message["type"] == "finished")
+            assert [row["id"] for row in result["results"]] == [first_id, second_id]
+            assert [row["finishTime"] for row in result["results"]] == [1_000, 2_000]
+
+        remaining = receive_until(first, state_with("finished"))
+        if len(remaining["players"]) == 2:
+            remaining = receive_until(first, state_with("finished"))
+        assert remaining["players"] == [{"id": first_id, "name": "Ada"}]
+
+    assert "test" not in main.rooms
