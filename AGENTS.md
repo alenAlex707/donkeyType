@@ -30,6 +30,8 @@ WebSocket server (server is the authority).
 - Work on exactly the phase named in the prompt. Do not start the next phase.
 - Read existing files and match their structure before writing new code.
 - Make the commits listed in the prompt, using the given messages.
+- After the final commit of a phase, run `git push`. If it fails, stop and report the exact error. Never use --force.
+- Report must list the commits made and the push result.
 - When finished: stop, then report the file tree, deviations from the prompt,
   and any problems noticed.
 
