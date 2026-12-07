@@ -35,7 +35,7 @@ WebSocket server (server is the authority).
 
 ## Build phases
 0-1. Scaffold + Three.js basics (done)
-2. Closed-curve track, car, chase camera (timer-driven progress)
+2. Closed-curve track, car, chase camera (timer-driven progress) (done)
 3. Typing engine: passage, per-character state, backspace, WPM, accuracy
 4. Connect engine progress to car, smoothed speed, FOV/shake effects
 5. Keystroke logging, replay, ghost car
