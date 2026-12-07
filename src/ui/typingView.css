@@ -1,0 +1,47 @@
+.typing-view {
+  position: fixed;
+  inset-block-start: clamp(0.75rem, 5vh, 2.5rem);
+  inset-inline: 0;
+  box-sizing: border-box;
+  width: min(46rem, calc(100% - 1.5rem));
+  margin-inline: auto;
+  padding: clamp(0.85rem, 3vw, 1.5rem);
+  border: 1px solid #53606b;
+  border-radius: 0.65rem;
+  background: #18212a;
+  color: #f4f6f8;
+  font-family: 'Cascadia Mono', Consolas, monospace;
+}
+
+.typing-passage {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: clamp(1rem, 2.3vw, 1.25rem);
+  line-height: 1.65;
+}
+
+.typing-view .pending {
+  color: #a2adb7;
+}
+
+.typing-view .correct {
+  color: #f4f6f8;
+}
+
+.typing-view .wrong {
+  color: #ff8e90;
+  background: #552e34;
+}
+
+.typing-view .caret {
+  box-shadow: inset 2px 0 #ffd38c;
+}
+
+.typing-stats {
+  margin: 0.75rem 0 0;
+  color: #c7d0d9;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}

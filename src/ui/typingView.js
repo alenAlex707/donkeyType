@@ -1,0 +1,78 @@
+import { getRandomPassage } from '../engine/passages.js';
+import {
+  createEngine,
+  getAccuracy,
+  getCharStatus,
+  getNetWpm,
+  getProgress,
+  handleKey,
+  isTypingKey,
+} from '../engine/typingEngine.js';
+import './typingView.css';
+
+let state;
+
+export function getCurrentProgress() {
+  return state ? getProgress(state) : 0;
+}
+
+export function mountTypingView() {
+  const panel = document.createElement('section');
+  panel.className = 'typing-view';
+  panel.setAttribute('aria-label', 'Typing practice');
+
+  const passage = document.createElement('p');
+  passage.className = 'typing-passage';
+  const stats = document.createElement('p');
+  stats.className = 'typing-stats';
+  panel.append(passage, stats);
+  document.body.append(panel);
+
+  state = createEngine(getRandomPassage());
+  let renderedState;
+  let characters = [];
+
+  window.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+
+    const { key } = event;
+    if (key === 'Escape') {
+      state = createEngine(getRandomPassage(state.text));
+      return;
+    }
+
+    if (!isTypingKey(key)) return;
+    if (key === ' ' || key === 'Backspace') event.preventDefault();
+    state = handleKey(state, key, performance.now());
+  });
+
+  function render(now) {
+    // Keep the existing spans while typing so only their styles need updating.
+    if (state.text !== renderedState?.text) {
+      characters = state.text.split('').map((char) => {
+        const span = document.createElement('span');
+        span.textContent = char;
+        return span;
+      });
+      passage.replaceChildren(...characters);
+    }
+
+    if (state !== renderedState) {
+      characters.forEach((span, index) => {
+        span.className = getCharStatus(state, index);
+        span.classList.toggle('caret', index === state.cursor);
+      });
+      renderedState = state;
+    }
+
+    const wpm = Math.round(getNetWpm(state, now));
+    const accuracy = Math.round(getAccuracy(state) * 100);
+    const progress = Math.round(getProgress(state) * 100);
+    const summary = `${wpm} WPM · ${accuracy}% accuracy · ${progress}% progress`;
+    if (stats.textContent !== summary) stats.textContent = summary;
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+}

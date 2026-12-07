@@ -2,6 +2,7 @@ import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
 import { setupScene } from './scene/sceneSetup.js';
 import { createTrack } from './scene/track.js';
+import { mountTypingView } from './ui/typingView.js';
 
 const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
 scene.add(createTrack());
@@ -29,3 +30,4 @@ function frame(time) {
 }
 
 requestAnimationFrame(frame);
+mountTypingView();
