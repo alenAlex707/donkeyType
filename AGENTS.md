@@ -26,6 +26,13 @@ WebSocket server (server is the authority).
 - Small functions, one responsibility per file.
 - No unused code, no speculative features, no placeholder abstractions.
 
+## Server rules
+- Python code lives in `server/`.
+- The server is authoritative. Clients send keystrokes only. The server stamps
+  them with its own clock and never trusts client progress, timestamps, or WPM.
+- The Python engine must behave identically to `src/engine/typingEngine.js`.
+  Both engines are tested against `shared/engine-vectors.json`.
+
 ## Workflow
 - Work on exactly the phase named in the prompt. Do not start the next phase.
 - Read existing files and match their structure before writing new code.
@@ -41,5 +48,7 @@ WebSocket server (server is the authority).
 3. Typing engine: passage, per-character state, backspace, WPM, accuracy (done)
 4. Connect engine progress to car, smoothed speed, FOV/shake effects (done)
 5. Keystroke logging, replay, ghost car (done)
-6. Multiplayer: FastAPI WebSockets, opponent interpolation
+6a. Multiplayer server
+6b. Client networking and opponent cars
+6c. Lobby UI, countdown, and results
 7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
