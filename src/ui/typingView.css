@@ -38,6 +38,10 @@
   box-shadow: inset 2px 0 #ffd38c;
 }
 
+.typing-view .caret-end {
+  box-shadow: inset -2px 0 #ffd38c;
+}
+
 .typing-stats {
   margin: 0.75rem 0 0;
   color: #c7d0d9;

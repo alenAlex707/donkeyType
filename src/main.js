@@ -1,33 +1,50 @@
 import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
 import { setupScene } from './scene/sceneSetup.js';
+import { smoothTowards } from './scene/smoothing.js';
 import { createTrack } from './scene/track.js';
-import { mountTypingView } from './ui/typingView.js';
+import { tuning } from './scene/tuning.js';
+import { getCurrentProgress, mountTypingView } from './ui/typingView.js';
 
 const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
 scene.add(createTrack());
 
-const lapSeconds = 20;
-let progress = 0;
+let displayedProgress = 0;
+let resetPending = false;
 let previousTime;
 
 const car = createCar();
 scene.add(car);
-updateCar(car, progress);
+updateCar(car, displayedProgress);
 updateChaseCamera(camera, car);
 
 function frame(time) {
   const deltaSeconds = (time - (previousTime ?? time)) / 1000;
   previousTime = time;
 
-  // Advance by elapsed time so every lap takes the same time at any refresh rate.
-  progress = (progress + deltaSeconds / lapSeconds) % 1;
-  updateCar(car, progress);
-  updateChaseCamera(camera, car, deltaSeconds);
+  const targetProgress = getCurrentProgress();
+  const reset = resetPending;
+  resetPending = false;
+
+  if (reset) {
+    displayedProgress = 0;
+  } else {
+    displayedProgress = smoothTowards(displayedProgress, targetProgress, tuning.progressRate, deltaSeconds);
+
+    // Settle exactly at the target instead of moving by smaller steps forever.
+    if (Math.abs(targetProgress - displayedProgress) < tuning.progressEpsilon) {
+      displayedProgress = targetProgress;
+    }
+  }
+
+  updateCar(car, displayedProgress);
+  updateChaseCamera(camera, car, reset ? Infinity : deltaSeconds);
 
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 
+mountTypingView(() => {
+  resetPending = true;
+});
 requestAnimationFrame(frame);
-mountTypingView();

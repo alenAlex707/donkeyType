@@ -69,5 +69,16 @@ export function createTrack() {
     createRibbon(samples, edge - 0.30, edge - 0.18, 0.01, 0xf8edce),
   );
 
+  // The start and finish share one line because the route is a closed loop.
+  const finishLine = new THREE.Mesh(
+    new THREE.BoxGeometry(roadWidth - 0.6, 0.01, 0.18),
+    new THREE.MeshStandardMaterial({ color: 0xf8edce }),
+  );
+  const { position, tangent } = samples[0];
+  finishLine.position.copy(position);
+  finishLine.position.y = 0.012;
+  finishLine.lookAt(finishLine.position.clone().add(tangent));
+  track.add(finishLine);
+
   return track;
 }

@@ -16,7 +16,7 @@ export function getCurrentProgress() {
   return state ? getProgress(state) : 0;
 }
 
-export function mountTypingView() {
+export function mountTypingView(onReset) {
   const panel = document.createElement('section');
   panel.className = 'typing-view';
   panel.setAttribute('aria-label', 'Typing practice');
@@ -38,6 +38,7 @@ export function mountTypingView() {
     const { key } = event;
     if (key === 'Escape') {
       state = createEngine(getRandomPassage(state.text));
+      onReset?.();
       return;
     }
 
@@ -58,9 +59,11 @@ export function mountTypingView() {
     }
 
     if (state !== renderedState) {
+      const needsCorrection = !state.finished && state.cursor === state.text.length;
       characters.forEach((span, index) => {
         span.className = getCharStatus(state, index);
         span.classList.toggle('caret', index === state.cursor);
+        span.classList.toggle('caret-end', needsCorrection && index === characters.length - 1);
       });
       renderedState = state;
     }
