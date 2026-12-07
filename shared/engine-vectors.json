@@ -1,0 +1,131 @@
+[
+  {
+    "name": "clean finish with a space",
+    "text": "a b",
+    "events": [
+      {"key":"a","timestamp":0},
+      {"key":" ","timestamp":250},
+      {"key":"b","timestamp":500}
+    ],
+    "expected": {"cursor":3,"typed":"a b","finished":true,"progress":1,"totalKeystrokes":3,"correctKeystrokes":3}
+  },
+  {
+    "name": "typo then fix then finish",
+    "text": "cat",
+    "events": [
+      {"key":"c","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"x","timestamp":500},
+      {"key":"Backspace","timestamp":750},
+      {"key":"t","timestamp":1000}
+    ],
+    "expected": {"cursor":3,"typed":"cat","finished":true,"progress":1,"totalKeystrokes":4,"correctKeystrokes":3}
+  },
+  {
+    "name": "wrong final character keeps the passage editable",
+    "text": "cat",
+    "events": [
+      {"key":"c","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"x","timestamp":500}
+    ],
+    "expected": {"cursor":3,"typed":"cax","finished":false,"progress":0.6666666666666666,"totalKeystrokes":3,"correctKeystrokes":2}
+  },
+  {
+    "name": "Backspace at cursor zero is ignored",
+    "text": "cat",
+    "events": [
+      {"key":"Backspace","timestamp":0}
+    ],
+    "expected": {"cursor":0,"typed":"","finished":false,"progress":0,"totalKeystrokes":0,"correctKeystrokes":0}
+  },
+  {
+    "name": "keys after finish are ignored",
+    "text": "a",
+    "events": [
+      {"key":"a","timestamp":0},
+      {"key":"Backspace","timestamp":250},
+      {"key":"x","timestamp":500}
+    ],
+    "expected": {"cursor":1,"typed":"a","finished":true,"progress":1,"totalKeystrokes":1,"correctKeystrokes":1}
+  },
+  {
+    "name": "non-printable keys are ignored",
+    "text": "ab",
+    "events": [
+      {"key":"Shift","timestamp":0},
+      {"key":"Tab","timestamp":250},
+      {"key":"ArrowLeft","timestamp":500},
+      {"key":"\n","timestamp":750},
+      {"key":"​","timestamp":1000},
+      {"key":" ","timestamp":1250},
+      {"key":"a","timestamp":1500}
+    ],
+    "expected": {"cursor":1,"typed":"a","finished":false,"progress":0.5,"totalKeystrokes":1,"correctKeystrokes":1}
+  },
+  {
+    "name": "Backspace does not increase either keystroke count",
+    "text": "cat",
+    "events": [
+      {"key":"c","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"Backspace","timestamp":500}
+    ],
+    "expected": {"cursor":1,"typed":"c","finished":false,"progress":0.3333333333333333,"totalKeystrokes":2,"correctKeystrokes":2}
+  },
+  {
+    "name": "no events",
+    "text": "cat",
+    "events": [],
+    "expected": {"cursor":0,"typed":"","finished":false,"progress":0,"totalKeystrokes":0,"correctKeystrokes":0}
+  },
+  {
+    "name": "empty passage already finished",
+    "text": "",
+    "events": [
+      {"key":"a","timestamp":0},
+      {"key":"Backspace","timestamp":250}
+    ],
+    "expected": {"cursor":0,"typed":"","finished":true,"progress":1,"totalKeystrokes":0,"correctKeystrokes":0}
+  },
+  {
+    "name": "cannot type past the end with an earlier typo",
+    "text": "cat",
+    "events": [
+      {"key":"x","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"t","timestamp":500},
+      {"key":"c","timestamp":750}
+    ],
+    "expected": {"cursor":3,"typed":"xat","finished":false,"progress":0.6666666666666666,"totalKeystrokes":3,"correctKeystrokes":2}
+  },
+  {
+    "name": "deleting a correct character reduces progress",
+    "text": "ab",
+    "events": [
+      {"key":"a","timestamp":0},
+      {"key":"Backspace","timestamp":250},
+      {"key":"x","timestamp":500}
+    ],
+    "expected": {"cursor":1,"typed":"x","finished":false,"progress":0,"totalKeystrokes":2,"correctKeystrokes":1}
+  },
+  {
+    "name": "BMP printable keys are accepted, astral keys are ignored",
+    "text": "éa",
+    "events": [
+      {"key":"😀","timestamp":0},
+      {"key":"é","timestamp":250},
+      {"key":"a","timestamp":500}
+    ],
+    "expected": {"cursor":2,"typed":"éa","finished":true,"progress":1,"totalKeystrokes":2,"correctKeystrokes":2}
+  },
+  {
+    "name": "astral target text is indexed by UTF-16 code units",
+    "text": "a😀",
+    "events": [
+      {"key":"a","timestamp":0},
+      {"key":"😀","timestamp":250}
+    ],
+    "expected": {"cursor":1,"typed":"a","finished":false,"progress":0.3333333333333333,"totalKeystrokes":1,"correctKeystrokes":1}
+  }
+]

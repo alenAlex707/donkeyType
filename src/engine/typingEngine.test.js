@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   createEngine,
@@ -9,6 +10,25 @@ import {
   getRawWpm,
   handleKey,
 } from './typingEngine.js';
+
+const vectors = JSON.parse(readFileSync(new URL('../../shared/engine-vectors.json', import.meta.url), 'utf8'));
+
+for (const { name, text, events, expected } of vectors) {
+  test(`shared engine vector: ${name}`, () => {
+    const state = events.reduce(
+      (current, { key, timestamp }) => handleKey(current, key, timestamp),
+      createEngine(text),
+    );
+    assert.deepEqual({
+      cursor: state.cursor,
+      typed: state.typed.join(''),
+      finished: state.finished,
+      progress: getProgress(state),
+      totalKeystrokes: state.totalKeystrokes,
+      correctKeystrokes: state.correctKeystrokes,
+    }, expected);
+  });
+}
 
 test('correcting a typo restores progress but keeps the typo in accuracy and replay', () => {
   const keys = ['c', 'a', 'x', 'Backspace', 't', 's'];
