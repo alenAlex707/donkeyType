@@ -1,0 +1,121 @@
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from math import ceil
+from typing import Literal
+
+from engine import Engine, get_accuracy, get_net_wpm, get_progress, handle_key
+
+
+MAX_PLAYERS = 5
+COUNTDOWN_MS = 3_000
+RACE_LIMIT_MS = 120_000
+
+
+@dataclass(frozen=True)
+class Passage:
+    id: str
+    text: str
+
+
+@dataclass
+class Player:
+    id: str
+    name: str
+    engine: Engine | None = None
+
+    @property
+    def finished(self) -> bool:
+        return self.engine is not None and self.engine.finished
+
+    @property
+    def finish_time(self) -> float | None:
+        return self.engine.finish_time if self.engine is not None else None
+
+
+@dataclass
+class Room:
+    code: str
+    pick_passage: Callable[[], Passage]
+    players: dict[str, Player] = field(default_factory=dict, init=False)
+    status: Literal["lobby", "countdown", "racing", "finished"] = field(default="lobby", init=False)
+    passage: Passage | None = field(default=None, init=False)
+    race_start_ms: float | None = field(default=None, init=False)
+    finished_at_ms: float | None = field(default=None, init=False)
+
+    def join(self, player: Player) -> bool:
+        if self.status != "lobby" or len(self.players) >= MAX_PLAYERS or player.id in self.players:
+            return False
+        self.players[player.id] = player
+        return True
+
+    def leave(self, player_id: str) -> None:
+        self.players.pop(player_id, None)
+
+    def start(self, now_ms: float) -> bool:
+        if self.status not in {"lobby", "finished"} or not self.players:
+            return False
+        self.passage = self.pick_passage()
+        self.race_start_ms = now_ms + COUNTDOWN_MS
+        self.finished_at_ms = None
+        for player in self.players.values():
+            player.engine = Engine(self.passage.text)
+        self.status = "countdown"
+        return True
+
+    def remaining_countdown_ms(self, now_ms: float) -> int:
+        if self.status != "countdown" or self.race_start_ms is None:
+            return 0
+        return max(0, ceil(self.race_start_ms - now_ms))
+
+    def tick(self, now_ms: float) -> None:
+        if self.race_start_ms is None or now_ms < self.race_start_ms:
+            return
+        if self.status == "countdown":
+            self.status = "racing"
+        if self.status != "racing":
+            return
+
+        deadline = self.race_start_ms + RACE_LIMIT_MS
+        if now_ms >= deadline:
+            self.finished_at_ms = deadline
+        elif self.players and all(player.finished for player in self.players.values()):
+            self.finished_at_ms = now_ms
+
+        if self.finished_at_ms is not None:
+            self.status = "finished"
+
+    def handle_key(self, player_id: str, key: object, now_ms: float) -> None:
+        if self.status != "racing" or self.race_start_ms is None:
+            return
+        # Enforce the cutoff even between transport ticks.
+        if not self.race_start_ms <= now_ms < self.race_start_ms + RACE_LIMIT_MS:
+            return
+        player = self.players.get(player_id)
+        if player is not None and player.engine is not None and isinstance(key, str):
+            handle_key(player.engine, key, now_ms)
+
+    def snapshot(self, now_ms: float) -> list[dict]:
+        stats_time = self.finished_at_ms if self.finished_at_ms is not None else now_ms
+        scores = []
+        for player in self.players.values():
+            state = player.engine
+            scores.append({
+                "id": player.id,
+                "name": player.name,
+                "progress": get_progress(state) if state is not None else 0.0,
+                "finished": player.finished,
+                "netWpm": get_net_wpm(state, stats_time) if state is not None else 0.0,
+                "accuracy": get_accuracy(state) if state is not None else 1.0,
+            })
+        return scores
+
+    def results(self, now_ms: float) -> list[dict]:
+        start = self.race_start_ms
+        scores = self.snapshot(now_ms)
+        for score in scores:
+            finish = self.players[score["id"]].finish_time
+            score["finishTime"] = finish - start if finish is not None and start is not None else None
+        return sorted(scores, key=lambda score: (
+            score["finishTime"] is None,
+            score["finishTime"] if score["finishTime"] is not None else 0,
+        ))
