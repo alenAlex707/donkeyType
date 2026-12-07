@@ -28,7 +28,8 @@ export function mountTypingView(onReset) {
   panel.append(passage, stats);
   document.body.append(panel);
 
-  state = createEngine(getRandomPassage());
+  let currentPassage = getRandomPassage();
+  state = createEngine(currentPassage.text);
   let renderedState;
   let characters = [];
 
@@ -37,7 +38,8 @@ export function mountTypingView(onReset) {
 
     const { key } = event;
     if (key === 'Escape') {
-      state = createEngine(getRandomPassage(state.text));
+      currentPassage = getRandomPassage(currentPassage.id);
+      state = createEngine(currentPassage.text);
       onReset?.();
       return;
     }
