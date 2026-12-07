@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tuning } from './tuning.js';
 
 export function setupScene(canvas) {
   // The scene holds the objects and lights that the renderer draws.
@@ -6,7 +7,7 @@ export function setupScene(canvas) {
   scene.background = new THREE.Color(0xb6c8d3);
 
   // Perspective gives the track a sense of depth.
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+  const camera = new THREE.PerspectiveCamera(tuning.baseFov, 1, 0.1, 100);
 
   // The renderer draws the camera's view into the page's canvas.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
