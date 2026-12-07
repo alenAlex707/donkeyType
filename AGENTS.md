@@ -40,6 +40,6 @@ WebSocket server (server is the authority).
 2. Closed-curve track, car, chase camera (timer-driven progress) (done)
 3. Typing engine: passage, per-character state, backspace, WPM, accuracy (done)
 4. Connect engine progress to car, smoothed speed, FOV/shake effects (done)
-5. Keystroke logging, replay, ghost car
+5. Keystroke logging, replay, ghost car (done)
 6. Multiplayer: FastAPI WebSockets, opponent interpolation
 7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
