@@ -7,8 +7,6 @@ export function setupScene(canvas) {
 
   // Perspective gives the track a sense of depth.
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-  camera.position.set(0, 38, 29);
-  camera.lookAt(0, 0, 0);
 
   // The renderer draws the camera's view into the page's canvas.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
