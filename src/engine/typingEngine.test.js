@@ -29,15 +29,30 @@ test('correcting a typo restores progress but keeps the typo in accuracy and rep
   assert.deepEqual(state.log, log);
 });
 
-test('reaching the end with a wrong character still finishes the passage', () => {
+test('correcting the last character finishes the passage', () => {
   const keys = ['c', 'a', 'x', 'Backspace', 't'];
   const state = keys.reduce((current, key, index) => handleKey(current, key, index), createEngine('cat'));
 
   assert.equal(state.finished, true);
-  assert.equal(state.finishTime, 2);
+  assert.equal(state.finishTime, 4);
+  assert.equal(getProgress(state), 1);
+  assert.equal(getAccuracy(state), 3 / 4);
+  assert.deepEqual(state.log.map(({ key }) => key), keys);
+});
+
+test('a full passage with a typo accepts only Backspace', () => {
+  const state = ['c', 'a', 'x'].reduce(
+    (current, key, index) => handleKey(current, key, index),
+    createEngine('cat'),
+  );
+
+  assert.equal(state.cursor, 3);
+  assert.equal(state.finished, false);
+  assert.equal(state.finishTime, null);
   assert.equal(getProgress(state), 2 / 3);
   assert.equal(getAccuracy(state), 2 / 3);
-  assert.deepEqual(state.log.map(({ key }) => key), ['c', 'a', 'x']);
+  assert.strictEqual(handleKey(state, 't', 3), state);
+  assert.equal(handleKey(state, 'Backspace', 3).cursor, 2);
 });
 
 test('Backspace at cursor zero and non-printable keys leave state untouched', () => {

@@ -31,11 +31,15 @@ export function handleKey(state, key, timestamp) {
     };
   }
 
-  const cursor = state.cursor + 1;
-  const finished = cursor === state.text.length;
+  if (state.cursor === state.text.length) return state;
+
+  const typed = [...state.typed, key];
+  const cursor = typed.length;
+  // A full passage with a typo must stay editable so it can be corrected.
+  const finished = cursor === state.text.length && typed.every((char, index) => char === state.text[index]);
   return {
     ...state,
-    typed: [...state.typed, key],
+    typed,
     cursor,
     startTime: state.startTime ?? timestamp,
     finished,
