@@ -48,7 +48,7 @@ WebSocket server (server is the authority).
 3. Typing engine: passage, per-character state, backspace, WPM, accuracy (done)
 4. Connect engine progress to car, smoothed speed, FOV/shake effects (done)
 5. Keystroke logging, replay, ghost car (done)
-6a. Multiplayer server
+6a. Multiplayer server (done)
 6b. Client networking and opponent cars
 6c. Lobby UI, countdown, and results
 7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
