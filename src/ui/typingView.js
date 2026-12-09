@@ -24,7 +24,7 @@ function bestTimeLabel(run) {
   return run ? `Best to beat ${(run.duration / 1000).toFixed(2)} s` : '';
 }
 
-export function mountTypingView({ onReset, onFinish, onStart, onKey }) {
+export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFinish }) {
   const panel = document.createElement('section');
   panel.className = 'typing-view';
   panel.setAttribute('aria-label', 'Typing practice');
@@ -67,6 +67,9 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey }) {
 
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    // Form controls need their own typing and keyboard activation.
+    if (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest('input, textarea, select, button, a'))) return;
 
     const { key } = event;
     if (key === 'Enter' || key === 'Escape') {
@@ -87,6 +90,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey }) {
     state = handleKey(previous, key, performance.now());
     if (state === previous) return;
     onKey?.(key);
+    if (state.finished) onLocalFinish?.();
 
     // Save at the finish event so later frames only read the result.
     if (onFinish && state.finished) {

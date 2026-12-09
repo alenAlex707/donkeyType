@@ -6,7 +6,8 @@ function isPlayer(player) {
 
 function isScore(player) {
   return isPlayer(player) && Number.isFinite(player.progress) && player.progress >= 0 && player.progress <= 1 &&
-    typeof player.finished === 'boolean';
+    typeof player.finished === 'boolean' && Number.isFinite(player.netWpm) && player.netWpm >= 0 &&
+    Number.isFinite(player.accuracy) && player.accuracy >= 0 && player.accuracy <= 1;
 }
 
 export function roomUrl(room) {

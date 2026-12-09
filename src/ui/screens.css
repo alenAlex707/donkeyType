@@ -1,0 +1,79 @@
+.room-panel {
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #53606b;
+  border-radius: 0.65rem;
+  background: rgb(24 33 42 / 94%);
+  color: #f4f6f8;
+  font: 0.9rem/1.5 'Cascadia Mono', Consolas, monospace;
+}
+
+.room-panel h2 { margin: 0 0 0.75rem; }
+.room-panel ul { margin: 0 0 1rem; padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+.room-panel p { margin: 0.75rem 0; }
+
+.race-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.room-panel :is(button, input) {
+  box-sizing: border-box;
+  border: 1px solid #677786;
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  background: #111820;
+  color: inherit;
+  font: inherit;
+}
+
+.room-panel button { cursor: pointer; }
+.room-panel button:hover { background: #30404e; }
+.room-panel :is(button, input):focus-visible { outline: 2px solid #ffd38c; outline-offset: 2px; }
+.room-panel input { width: 100%; min-width: 0; }
+
+.room-entry {
+  position: fixed;
+  inset-inline-start: 0.75rem;
+  inset-block-end: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: min(23rem, calc(100% - 1.5rem));
+  padding: 0.75rem;
+  font-size: 0.8rem;
+}
+
+.room-entry .race-actions { grid-column: 1 / -1; }
+
+.race-overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.race-overlay > * { grid-area: 1 / 1; }
+.race-overlay > .room-panel { pointer-events: auto; }
+
+.race-countdown {
+  min-width: 1.5em;
+  padding: 0.1em 0.22em;
+  border-radius: 0.2em;
+  background: rgb(24 33 42 / 82%);
+  color: #ffd38c;
+  text-align: center;
+  font: bold clamp(4rem, 14vw, 9rem)/1 'Cascadia Mono', Consolas, monospace;
+}
+
+.results-scroll { overflow-x: auto; margin-bottom: 1rem; }
+.results-panel table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.results-panel :is(th, td) { padding: 0.3rem 0.5rem; text-align: start; white-space: nowrap; }
+.results-panel td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
+.results-panel thead { border-bottom: 1px solid #53606b; }
+.results-panel .local-result { background: #30404e; color: #ffd38c; }

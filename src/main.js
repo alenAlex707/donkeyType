@@ -12,6 +12,8 @@ import { createTrack } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
 import { mountRaceStatus } from './ui/raceStatus.js';
+import { leaveRoom, mountRoomEntry } from './ui/roomEntry.js';
+import { getScreen } from './ui/screens.js';
 import { getCurrentProgress, getRaceStartTime, mountTypingView } from './ui/typingView.js';
 
 const params = new URLSearchParams(location.search);
@@ -59,6 +61,7 @@ function mountMultiplayer(roomCode) {
   const colors = [0x56d9ff, 0xf778d0, 0x9bdd55, 0xb8a2ff, 0xffdf65];
   const roster = new Map();
   let localId;
+  let localFinished = false;
   let status;
   let passageId;
   let clockSync = createClockSync();
@@ -67,13 +70,20 @@ function mountMultiplayer(roomCode) {
 
   // Narrow the cars so all five lanes fit inside the painted track edges.
   car.scale.x = 0.72;
+  function startRace() {
+    if (status === 'lobby' || status === 'finished') client.start();
+  }
+
   const view = mountTypingView({
-    onStart: () => {
-      if (status === 'lobby' || status === 'finished') client.start();
-    },
+    onStart: startRace,
     onKey: (key) => client.key(key),
+    onLocalFinish: () => {
+      localFinished = true;
+      view.setInputLocked(true);
+      raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), performance.now());
+    },
   });
-  const raceView = mountRaceStatus(view.panel);
+  const raceView = mountRaceStatus(view.panel, { roomCode, onStart: startRace, onLeave: leaveRoom });
 
   function updateRoster(players) {
     const present = new Set(players.map(({ id }) => id));
@@ -105,9 +115,11 @@ function mountMultiplayer(roomCode) {
   }
 
   function onRoomState({ status: nextStatus, players, passage, countdownMs }) {
+    const receivedAt = performance.now();
     updateRoster(players);
     if (passage && (passage.id !== passageId || (nextStatus === 'countdown' && status !== 'countdown'))) {
       passageId = passage.id;
+      localFinished = false;
       view.setPassage(passage.text);
       resetPending = true;
       clockSync = createClockSync();
@@ -120,12 +132,12 @@ function mountMultiplayer(roomCode) {
     }
 
     status = nextStatus;
-    view.setInputLocked(status !== 'racing');
-    if (status === 'countdown') raceView.setCountdown(performance.now(), countdownMs);
-    if (status === 'lobby') raceView.setStatus('Press Enter to start');
-    if (status === 'racing') raceView.setStatus('Race in progress');
-    if (status === 'finished') raceView.setStatus('Race finished · Press Enter to race again');
-    if (status !== 'finished') raceView.showStandings(roster.values());
+    view.setInputLocked(status !== 'racing' || localFinished);
+    // The results table needs the separate, authoritative finished message.
+    if (status === 'finished') return;
+    if (status === 'lobby') raceView.showPlayers(players);
+    else raceView.showStandings(roster.values());
+    raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), receivedAt, countdownMs);
   }
 
   function onSnapshot({ t, players }) {
@@ -149,14 +161,15 @@ function mountMultiplayer(roomCode) {
       const entry = roster.get(id);
       if (entry?.car) pushSnapshot(entry.track, finalTime, progress);
     }
-    raceView.showResults(results);
+    raceView.showResults(results, localId);
+    raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), performance.now());
   }
 
   const name = params.get('name')?.trim() || `Player-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
   if (!roomCode) {
-    raceView.setStatus('A room code is required');
+    raceView.showConnection('A room code is required');
   } else {
-    raceView.setStatus('Connecting…');
+    raceView.showConnection('Connecting…');
     try {
       client = connect(roomUrl(roomCode), {
         onOpen: () => client.join(name),
@@ -168,12 +181,11 @@ function mountMultiplayer(roomCode) {
           status = undefined;
           view.setInputLocked(true);
           updateRoster([]);
-          raceView.showStandings([]);
-          raceView.setStatus(reason || 'Disconnected');
+          raceView.showConnection('Disconnected', reason, true);
         },
       });
     } catch {
-      raceView.setStatus('Invalid WebSocket URL');
+      raceView.showConnection('Invalid WebSocket URL');
     }
   }
 
@@ -182,7 +194,7 @@ function mountMultiplayer(roomCode) {
       return lanes[roster.get(localId)?.lane] ?? 0;
     },
     draw(now) {
-      raceView.updateCountdown(now);
+      raceView.updateClock(now);
       const renderTime = serverNow(clockSync, now) - tuning.opponentInterpolationDelayMs;
       for (const entry of roster.values()) {
         if (entry.car) updateCar(entry.car, sampleAt(entry.track, renderTime), lanes[entry.lane]);
@@ -192,7 +204,10 @@ function mountMultiplayer(roomCode) {
 }
 
 const multiplayer = room === null ? null : mountMultiplayer(room);
-if (!multiplayer) mountTypingView({ onReset: resetRace, onFinish: finishRace });
+if (!multiplayer) {
+  mountTypingView({ onReset: resetRace, onFinish: finishRace });
+  mountRoomEntry();
+}
 
 function frame(time) {
   const deltaSeconds = (time - (previousTime ?? time)) / 1000;
