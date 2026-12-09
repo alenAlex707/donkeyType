@@ -43,8 +43,8 @@ WebSocket server (server is the authority).
   phase, not in a separate docs commit.
 - Prompts do not list commit messages. Write clear one-line messages in the
   style "feat: ...", "test: ...", "fix: ...", "docs: ...".
-- After the last commit of a phase, run `git push`. If it fails, stop and report
-  the exact error. Never use --force.
+- After every commit, including standalone documentation changes, run
+  `git push`. If it fails, stop and report the exact error. Never use --force.
 - The report must list the commits made and the push result.
 - When finished: stop, then report the file tree, deviations from the prompt,
   and any problems noticed.
