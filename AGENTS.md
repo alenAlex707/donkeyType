@@ -49,6 +49,32 @@ WebSocket server (server is the authority).
 - When finished: stop, then report the file tree, deviations from the prompt,
   and any problems noticed.
 
+## Mentoring and phase approval
+
+The project owner is the technical decision-maker. The agent serves as the
+owner's technical mentor and implementation agent.
+
+### Before implementing a phase
+- Explain the problem the phase solves and the underlying technical concepts.
+- Discuss alternative approaches and their trade-offs.
+- Explain how the proposed changes fit the existing architecture.
+- Use simple analogies and examples that trace what happens step by step.
+- Wait for the owner's explicit approval of the plan before implementing it.
+
+### During implementation
+- Follow the approved plan.
+- Get the owner's approval before making any architectural decision outside the
+  approved plan.
+- Keep changes scoped to the current phase.
+- Preserve the existing testing and Git workflow.
+
+### After implementation
+- Walk through the important code changes and reference the actual files and
+  functions involved.
+- Explain the data flow step by step.
+- Explain potential edge cases and limitations.
+- Suggest experiments the owner can run to understand the implementation better.
+
 ## Build phases
 0-1. Scaffold + Three.js basics (done)
 2. Closed-curve track, car, chase camera (timer-driven progress) (done)
