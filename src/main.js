@@ -5,6 +5,7 @@ import {
 } from './net/interpolation.js';
 import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
+import { attachNameTag, disposeNameTag } from './scene/nameTag.js';
 import { setupScene } from './scene/sceneSetup.js';
 import { smoothTowards } from './scene/smoothing.js';
 import { createSpeedEffects } from './scene/speedEffects.js';
@@ -67,6 +68,7 @@ function mountMultiplayer(roomCode) {
   let clockSync = createClockSync();
   let latestSnapshotTime = -1;
   let client;
+  let leaving = false;
 
   // Narrow the cars so all five lanes fit inside the painted track edges.
   car.scale.x = 0.72;
@@ -83,12 +85,21 @@ function mountMultiplayer(roomCode) {
       raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), performance.now());
     },
   });
-  const raceView = mountRaceStatus(view.panel, { roomCode, onStart: startRace, onLeave: leaveRoom });
+  const raceView = mountRaceStatus(view.panel, {
+    roomCode,
+    onStart: startRace,
+    onLeave: () => {
+      leaving = true;
+      client.close();
+      leaveRoom();
+    },
+  });
 
   function updateRoster(players) {
     const present = new Set(players.map(({ id }) => id));
     for (const [id, entry] of roster) {
       if (present.has(id)) continue;
+      disposeNameTag(entry.tag);
       if (entry.car) {
         scene.remove(entry.car);
         for (const mesh of entry.car.children) {
@@ -110,7 +121,8 @@ function mountMultiplayer(roomCode) {
         opponent.scale.x = car.scale.x;
         scene.add(opponent);
       }
-      roster.set(id, { name, lane, car: opponent, track: createOpponentTrack(), progress: 0, finished: false });
+      const tag = attachNameTag(opponent ?? car, opponent ? name : `${name} (you)`);
+      roster.set(id, { name, lane, car: opponent, tag, track: createOpponentTrack(), progress: 0, finished: false });
     }
   }
 
@@ -178,6 +190,7 @@ function mountMultiplayer(roomCode) {
         onSnapshot,
         onFinished,
         onClose: ({ reason }) => {
+          if (leaving) return;
           status = undefined;
           view.setInputLocked(true);
           updateRoster([]);

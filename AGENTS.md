@@ -83,5 +83,5 @@ owner's technical mentor and implementation agent.
 5. Keystroke logging, replay, ghost car (done)
 6a. Multiplayer server (done)
 6b. Client networking and opponent cars (done)
-6c. Lobby UI, countdown, and results
+6c. Lobby UI, countdown, and results (done)
 7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
