@@ -1,5 +1,6 @@
 import pytest
 
+from keystroke_limit import BURST_CAPACITY, KEYSTROKES_PER_SECOND
 from room import Passage, Player, Room
 
 
@@ -84,9 +85,11 @@ def test_finishes_when_everyone_finishes_and_restarts(room):
     assert [row["id"] for row in room.results(3_204)] == ["b", "a"]
     assert [row["finishTime"] for row in room.results(3_204)] == [102, 202]
 
+    old_budget = first.key_budget
     assert room.start(3_300)
     assert room.status == "countdown"
     assert room.finished_at_ms is None
+    assert first.key_budget is not old_budget
     assert all(not player.finished and player.engine.log == [] for player in room.players.values())
 
 
@@ -116,3 +119,42 @@ def test_snapshot_message_time_is_relative_to_the_injected_race_start(room):
         "type": "snapshot", "t": 0, "players": room.snapshot(3_000),
     }
     assert room.snapshot_message(3_147.5)["t"] == 147.5
+
+
+def test_over_budget_keys_leave_engine_untouched_and_do_not_affect_other_players():
+    text = "a" * (BURST_CAPACITY + 2)
+    room = Room("test", lambda: Passage("long", text))
+    fast = Player("a", "A")
+    peer = Player("b", "B")
+    put_on_track(room, fast, peer)
+
+    for _ in range(BURST_CAPACITY + 2):
+        room.handle_key(fast.id, "a", 3_000)
+    room.handle_key(fast.id, "Backspace", 3_000)
+    room.handle_key(peer.id, "a", 3_000)
+
+    assert fast.engine.cursor == len(fast.engine.log) == BURST_CAPACITY
+    assert fast.engine.total_keystrokes == BURST_CAPACITY
+    assert not fast.finished
+    assert peer.engine.cursor == 1
+    assert room.snapshot(3_000)[0]["progress"] == BURST_CAPACITY / len(text)
+
+    next_token_ms = 3_000 + 1_000 / KEYSTROKES_PER_SECOND
+    room.handle_key(fast.id, "Backspace", next_token_ms)
+    room.handle_key(fast.id, "a", next_token_ms)
+
+    assert fast.engine.cursor == BURST_CAPACITY - 1
+    assert fast.engine.log[-1] == {"key": "Backspace", "timestamp": next_token_ms}
+    assert fast.engine.total_keystrokes == BURST_CAPACITY
+
+
+def test_invalid_keys_do_not_spend_the_typing_budget(room):
+    player = Player("a", "A")
+    put_on_track(room, player)
+    for _ in range(BURST_CAPACITY + 1):
+        room.handle_key(player.id, "Enter", 3_000)
+    for key in "cat":
+        room.handle_key(player.id, key, 3_000)
+
+    assert player.finished
+    assert len(player.engine.log) == 3

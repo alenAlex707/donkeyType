@@ -3,7 +3,8 @@ from dataclasses import dataclass, field
 from math import ceil
 from typing import Literal
 
-from engine import Engine, get_accuracy, get_net_wpm, get_progress, handle_key
+from engine import Engine, get_accuracy, get_net_wpm, get_progress, handle_key, is_typing_key
+from keystroke_limit import KeystrokeBudget
 
 
 MAX_PLAYERS = 5
@@ -22,6 +23,7 @@ class Player:
     id: str
     name: str
     engine: Engine | None = None
+    key_budget: KeystrokeBudget | None = field(default=None, init=False)
 
     @property
     def finished(self) -> bool:
@@ -59,6 +61,7 @@ class Room:
         self.finished_at_ms = None
         for player in self.players.values():
             player.engine = Engine(self.passage.text)
+            player.key_budget = KeystrokeBudget(self.race_start_ms)
         self.status = "countdown"
         return True
 
@@ -91,7 +94,12 @@ class Room:
         if not self.race_start_ms <= now_ms < self.race_start_ms + RACE_LIMIT_MS:
             return
         player = self.players.get(player_id)
-        if player is not None and player.engine is not None and isinstance(key, str):
+        if player is None or player.engine is None or player.finished or player.key_budget is None:
+            return
+        if not isinstance(key, str) or not is_typing_key(key):
+            return
+        # Limit input before it can affect authoritative progress or finish time.
+        if player.key_budget.allow(now_ms):
             handle_key(player.engine, key, now_ms)
 
     def snapshot(self, now_ms: float) -> list[dict]:

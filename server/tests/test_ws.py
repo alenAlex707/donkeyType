@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
+from room import Passage
 
 
 def receive_until(socket, predicate):
@@ -21,6 +22,8 @@ def state_with(status):
 def test_two_clients_race_on_the_server_clock(monkeypatch):
     clock = [10_000]
     monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    # Keep the fixed-time transport trace within one allowed keystroke burst.
+    monkeypatch.setattr(main, "PASSAGES", (Passage("test-cat", "cat"),))
     empty_room = Event()
     disconnect = main.disconnect
 

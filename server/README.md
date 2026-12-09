@@ -45,3 +45,14 @@ During the race, snapshots arrive about every 50 ms. `t` is the server's elapsed
 race time in milliseconds. The race ends when everyone finishes or after 120
 seconds. Results are in finish order, with unfinished players last.
 `finishTime` is milliseconds since the race began, or `null` for an unfinished player.
+
+## Keystroke rate limit
+
+Each player starts a race with a budget of 16 keystrokes. The server refills it
+at 25 keystrokes per second up to that cap. Printable characters and `Backspace`
+each spend one token. Over-budget inputs are ignored before reaching the engine.
+The server uses its own timestamps, and a rematch starts with fresh budgets.
+
+The WebSocket protocol does not acknowledge individual keys. If a key is
+throttled, the local prediction can differ from server standings for the rest
+of that race.

@@ -84,4 +84,4 @@ owner's technical mentor and implementation agent.
 6a. Multiplayer server (done)
 6b. Client networking and opponent cars (done)
 6c. Lobby UI, countdown, and results (done)
-7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes
+7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting done)
