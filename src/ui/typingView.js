@@ -13,7 +13,7 @@ import './typingView.css';
 let state;
 
 export function getCurrentProgress() {
-  return state ? getProgress(state) : 0;
+  return state?.text ? getProgress(state) : 0;
 }
 
 export function getRaceStartTime() {
@@ -24,7 +24,7 @@ function bestTimeLabel(run) {
   return run ? `Best to beat ${(run.duration / 1000).toFixed(2)} s` : '';
 }
 
-export function mountTypingView({ onReset, onFinish }) {
+export function mountTypingView({ onReset, onFinish, onStart, onKey }) {
   const panel = document.createElement('section');
   panel.className = 'typing-view';
   panel.setAttribute('aria-label', 'Typing practice');
@@ -37,17 +37,33 @@ export function mountTypingView({ onReset, onFinish }) {
   document.body.append(panel);
 
   let currentPassage;
-  let bestLabel;
+  let bestLabel = '';
+  let inputLocked = false;
   let renderedState;
   let characters = [];
 
+  function setPassage(text) {
+    state = createEngine(text);
+    bestLabel = '';
+  }
+
+  function setInputLocked(locked) {
+    inputLocked = locked;
+    panel.classList.toggle('input-locked', locked);
+  }
+
   function resetRace(nextPassage) {
     currentPassage = nextPassage;
-    state = createEngine(nextPassage.text);
+    setPassage(nextPassage.text);
     bestLabel = bestTimeLabel(onReset(nextPassage));
   }
 
-  resetRace(getRandomPassage());
+  if (onStart) {
+    setPassage('');
+    setInputLocked(true);
+  } else {
+    resetRace(getRandomPassage());
+  }
 
   window.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
@@ -55,26 +71,34 @@ export function mountTypingView({ onReset, onFinish }) {
     const { key } = event;
     if (key === 'Enter' || key === 'Escape') {
       event.preventDefault();
-      if (!event.repeat) resetRace(key === 'Enter' ? currentPassage : getRandomPassage(currentPassage.id));
+      if (event.repeat) return;
+      if (onStart) {
+        if (key === 'Enter') onStart();
+      } else {
+        resetRace(key === 'Enter' ? currentPassage : getRandomPassage(currentPassage.id));
+      }
       return;
     }
 
     if (!isTypingKey(key)) return;
     if (key === ' ' || key === 'Backspace') event.preventDefault();
-    const next = handleKey(state, key, performance.now());
+    if (inputLocked) return;
+    const previous = state;
+    state = handleKey(previous, key, performance.now());
+    if (state === previous) return;
+    onKey?.(key);
 
     // Save at the finish event so later frames only read the result.
-    if (!state.finished && next.finished) {
+    if (onFinish && state.finished) {
       const run = {
-        text: next.text,
-        log: next.log,
-        duration: next.finishTime - next.startTime,
-        netWpm: getNetWpm(next, next.finishTime),
+        text: state.text,
+        log: state.log,
+        duration: state.finishTime - state.startTime,
+        netWpm: getNetWpm(state, state.finishTime),
       };
       const { saved, bestRun } = onFinish(currentPassage, run);
       bestLabel = saved ? 'New best!' : bestTimeLabel(bestRun);
     }
-    state = next;
   });
 
   function render(now) {
@@ -100,7 +124,7 @@ export function mountTypingView({ onReset, onFinish }) {
 
     const wpm = Math.round(getNetWpm(state, now));
     const accuracy = Math.round(getAccuracy(state) * 100);
-    const progress = Math.round(getProgress(state) * 100);
+    const progress = Math.round(getCurrentProgress() * 100);
     const summary = [`${wpm} WPM`, `${accuracy}% accuracy`, `${progress}% progress`];
     if (bestLabel) summary.push(bestLabel);
     const statsText = summary.join(' · ');
@@ -110,4 +134,5 @@ export function mountTypingView({ onReset, onFinish }) {
   }
 
   requestAnimationFrame(render);
+  return { panel, setPassage, setInputLocked };
 }

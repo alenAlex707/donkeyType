@@ -42,10 +42,35 @@
   box-shadow: inset -2px 0 #ffd38c;
 }
 
+.typing-view.input-locked :is(.caret, .caret-end) {
+  box-shadow: none;
+}
+
 .typing-stats {
   margin: 0.75rem 0 0;
   color: #c7d0d9;
   font-size: 0.8rem;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+}
+
+.race-status,
+.race-standings {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.race-status {
+  margin-bottom: 0.5rem;
+}
+
+.race-standings {
+  margin-top: 0.5rem;
+  padding-inline-start: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.race-standings:empty {
+  display: none;
 }

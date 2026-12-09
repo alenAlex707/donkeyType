@@ -1,4 +1,8 @@
 import { buildTimeline, progressAt } from './engine/replay.js';
+import { connect, roomUrl } from './net/client.js';
+import {
+  createClockSync, createTrack as createOpponentTrack, pushSnapshot, sampleAt, serverNow, updateClockSync,
+} from './net/interpolation.js';
 import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
 import { setupScene } from './scene/sceneSetup.js';
@@ -7,8 +11,11 @@ import { createSpeedEffects } from './scene/speedEffects.js';
 import { createTrack } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
+import { mountRaceStatus } from './ui/raceStatus.js';
 import { getCurrentProgress, getRaceStartTime, mountTypingView } from './ui/typingView.js';
 
+const params = new URLSearchParams(location.search);
+const room = params.get('room');
 const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
 const speedEffects = createSpeedEffects(camera);
 scene.add(createTrack());
@@ -20,8 +27,9 @@ let resetPending = false;
 let previousTime;
 
 const car = createCar();
-const ghost = createCar({ color: 0x79ddff, ghost: true });
-scene.add(car, ghost);
+const ghost = room === null ? createCar({ color: 0x79ddff, ghost: true }) : null;
+scene.add(car);
+if (ghost) scene.add(ghost);
 updateCar(car, displayedProgress);
 updateChaseCamera(camera, car);
 
@@ -46,6 +54,146 @@ function finishRace({ id, text }, run) {
   return { saved, bestRun: bestRun?.text === text ? bestRun : null };
 }
 
+function mountMultiplayer(roomCode) {
+  const lanes = [0, -1.16, 1.16, -2.32, 2.32];
+  const colors = [0x56d9ff, 0xf778d0, 0x9bdd55, 0xb8a2ff, 0xffdf65];
+  const roster = new Map();
+  let localId;
+  let status;
+  let passageId;
+  let clockSync = createClockSync();
+  let latestSnapshotTime = -1;
+  let client;
+
+  // Narrow the cars so all five lanes fit inside the painted track edges.
+  car.scale.x = 0.72;
+  const view = mountTypingView({
+    onStart: () => {
+      if (status === 'lobby' || status === 'finished') client.start();
+    },
+    onKey: (key) => client.key(key),
+  });
+  const raceView = mountRaceStatus(view.panel);
+
+  function updateRoster(players) {
+    const present = new Set(players.map(({ id }) => id));
+    for (const [id, entry] of roster) {
+      if (present.has(id)) continue;
+      if (entry.car) {
+        scene.remove(entry.car);
+        for (const mesh of entry.car.children) {
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+        }
+      }
+      roster.delete(id);
+    }
+
+    const taken = new Set([...roster.values()].map(({ lane }) => lane));
+    for (const { id, name } of players) {
+      if (roster.has(id)) continue;
+      const lane = lanes.findIndex((_, index) => !taken.has(index));
+      if (lane === -1) break;
+      taken.add(lane);
+      const opponent = id === localId ? null : createCar({ color: colors[lane] });
+      if (opponent) {
+        opponent.scale.x = car.scale.x;
+        scene.add(opponent);
+      }
+      roster.set(id, { name, lane, car: opponent, track: createOpponentTrack(), progress: 0, finished: false });
+    }
+  }
+
+  function onRoomState({ status: nextStatus, players, passage, countdownMs }) {
+    updateRoster(players);
+    if (passage && (passage.id !== passageId || (nextStatus === 'countdown' && status !== 'countdown'))) {
+      passageId = passage.id;
+      view.setPassage(passage.text);
+      resetPending = true;
+      clockSync = createClockSync();
+      latestSnapshotTime = -1;
+      for (const entry of roster.values()) {
+        entry.track = createOpponentTrack();
+        entry.progress = 0;
+        entry.finished = false;
+      }
+    }
+
+    status = nextStatus;
+    view.setInputLocked(status !== 'racing');
+    if (status === 'countdown') raceView.setCountdown(performance.now(), countdownMs);
+    if (status === 'lobby') raceView.setStatus('Press Enter to start');
+    if (status === 'racing') raceView.setStatus('Race in progress');
+    if (status === 'finished') raceView.setStatus('Race finished · Press Enter to race again');
+    if (status !== 'finished') raceView.showStandings(roster.values());
+  }
+
+  function onSnapshot({ t, players }) {
+    if (status !== 'racing' || t <= latestSnapshotTime) return;
+    latestSnapshotTime = t;
+    updateClockSync(clockSync, performance.now(), t);
+    for (const { id, progress, finished } of players) {
+      const entry = roster.get(id);
+      if (!entry) continue;
+      entry.progress = progress;
+      entry.finished = finished;
+      if (entry.car) pushSnapshot(entry.track, t, progress);
+    }
+    raceView.showStandings(roster.values());
+  }
+
+  function onFinished({ results }) {
+    // The room can finish before another snapshot carries the final keystroke.
+    const finalTime = Math.max(serverNow(clockSync, performance.now()), latestSnapshotTime + 1);
+    for (const { id, progress } of results) {
+      const entry = roster.get(id);
+      if (entry?.car) pushSnapshot(entry.track, finalTime, progress);
+    }
+    raceView.showResults(results);
+  }
+
+  const name = params.get('name')?.trim() || `Player-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
+  if (!roomCode) {
+    raceView.setStatus('A room code is required');
+  } else {
+    raceView.setStatus('Connecting…');
+    try {
+      client = connect(roomUrl(roomCode), {
+        onOpen: () => client.join(name),
+        onWelcome: ({ playerId }) => { localId = playerId; },
+        onRoomState,
+        onSnapshot,
+        onFinished,
+        onClose: ({ reason }) => {
+          status = undefined;
+          view.setInputLocked(true);
+          updateRoster([]);
+          raceView.showStandings([]);
+          raceView.setStatus(reason || 'Disconnected');
+        },
+      });
+    } catch {
+      raceView.setStatus('Invalid WebSocket URL');
+    }
+  }
+
+  return {
+    get localOffset() {
+      return lanes[roster.get(localId)?.lane] ?? 0;
+    },
+    draw(now) {
+      raceView.updateCountdown(now);
+      const renderTime = serverNow(clockSync, now) - tuning.opponentInterpolationDelayMs;
+      for (const entry of roster.values()) {
+        if (entry.car) updateCar(entry.car, sampleAt(entry.track, renderTime), lanes[entry.lane]);
+      }
+    },
+  };
+}
+
+const multiplayer = room === null ? null : mountMultiplayer(room);
+if (!multiplayer) mountTypingView({ onReset: resetRace, onFinish: finishRace });
+
 function frame(time) {
   const deltaSeconds = (time - (previousTime ?? time)) / 1000;
   previousTime = time;
@@ -55,10 +203,11 @@ function frame(time) {
   resetPending = false;
 
   displayedProgress = reset ? 0 : advanceProgress(displayedProgress, targetProgress, deltaSeconds);
-  updateCar(car, displayedProgress);
+  updateCar(car, displayedProgress, multiplayer?.localOffset);
+  multiplayer?.draw(time);
 
   if (reset) ghostProgress = 0;
-  if (ghost.visible) {
+  if (ghost?.visible) {
     const startTime = getRaceStartTime();
     const target = startTime === null ? 0 : progressAt(ghostTimeline, time - startTime);
     if (!reset) ghostProgress = advanceProgress(ghostProgress, target, deltaSeconds);
@@ -73,5 +222,4 @@ function frame(time) {
   requestAnimationFrame(frame);
 }
 
-mountTypingView({ onReset: resetRace, onFinish: finishRace });
 requestAnimationFrame(frame);
