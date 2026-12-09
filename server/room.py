@@ -109,6 +109,10 @@ class Room:
             })
         return scores
 
+    def snapshot_message(self, now_ms: float) -> dict:
+        elapsed = 0 if self.race_start_ms is None else max(0, now_ms - self.race_start_ms)
+        return {"type": "snapshot", "t": elapsed, "players": self.snapshot(now_ms)}
+
     def results(self, now_ms: float) -> list[dict]:
         start = self.race_start_ms
         scores = self.snapshot(now_ms)

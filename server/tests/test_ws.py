@@ -1,3 +1,5 @@
+from threading import Event
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -19,6 +21,15 @@ def state_with(status):
 def test_two_clients_race_on_the_server_clock(monkeypatch):
     clock = [10_000]
     monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    empty_room = Event()
+    disconnect = main.disconnect
+
+    async def observe_disconnect(live, player_id):
+        await disconnect(live, player_id)
+        if not live.room.players:
+            empty_room.set()
+
+    monkeypatch.setattr(main, "disconnect", observe_disconnect)
     with TestClient(main.app) as client, client.websocket_connect("/ws/test") as first:
         first.send_text("{malformed")
         first.send_bytes(b"unexpected binary frame")
@@ -51,6 +62,7 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             assert receive_until(first, state_with("racing"))["countdownMs"] == 0
             receive_until(second, state_with("racing"))
             empty = receive_until(first, lambda message: message["type"] == "snapshot")
+            assert empty["t"] == 0
             assert [player["progress"] for player in empty["players"]] == [0, 0]
 
             first.send_text("[malformed")
@@ -70,6 +82,7 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             completed = receive_until(first, lambda message: (
                 message["type"] == "snapshot" and message["players"][0]["finished"]
             ))
+            assert completed["t"] == 1_000
             assert completed["players"][0]["netWpm"] == pytest.approx((len(text) / 5) * 60)
 
             clock[0] = 15_000
@@ -80,9 +93,11 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             assert [row["id"] for row in result["results"]] == [first_id, second_id]
             assert [row["finishTime"] for row in result["results"]] == [1_000, 2_000]
 
-        remaining = receive_until(first, state_with("finished"))
-        if len(remaining["players"]) == 2:
-            remaining = receive_until(first, state_with("finished"))
-        assert remaining["players"] == [{"id": first_id, "name": "Ada"}]
+            # Let the endpoint handle the close before TestClient cancels its task.
+            second.close()
+            remaining = receive_until(first, lambda message: state_with("finished")(message) and len(message["players"]) == 1)
+            assert remaining["players"] == [{"id": first_id, "name": "Ada"}]
 
+        first.close()
+        assert empty_room.wait(timeout=2)
     assert "test" not in main.rooms

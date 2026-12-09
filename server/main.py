@@ -76,7 +76,7 @@ async def run_room(live: LiveRoom) -> None:
                 if room.status == "finished":
                     await broadcast(live, {"type": "finished", "results": room.results(timestamp)})
             if room.status == "racing":
-                await broadcast(live, {"type": "snapshot", "players": room.snapshot(timestamp)})
+                await broadcast(live, room.snapshot_message(timestamp))
 
         # Schedule against a deadline so timer rounding and send time don't accumulate.
         next_tick += TICK_SECONDS

@@ -30,9 +30,18 @@ and is deleted when its last player disconnects.
 | `{"type":"start"}` | Start a 3-second countdown. Any joined player can start from the lobby or start a rematch after the result. |
 | `{"type":"key","key":"a"}` | Send a single printable character or `Backspace`. The server timestamps it and updates the player's engine during the race. |
 
-`roomState` contains the status, joined players, passage, and remaining countdown
-in milliseconds. During a race, `snapshot` carries each player's progress and
-stats about every 50 ms. The race ends when everyone finishes or after 120
-seconds. The `finished` message lists results in finish order, with unfinished
-players last. A result's `finishTime` is milliseconds since the race began, or
-`null` for an unfinished player.
+The server sends the following messages.
+
+| Type | JSON fields |
+| --- | --- |
+| `welcome` | `{ type, playerId }` |
+| `roomState` | `{ type, status, players: [{ id, name }], passage, countdownMs }` |
+| `snapshot` | `{ type, t, players: [{ id, name, progress, finished, netWpm, accuracy }] }` |
+| `finished` | `{ type, results: [{ id, name, progress, finished, netWpm, accuracy, finishTime }] }` |
+
+`status` is `lobby`, `countdown`, `racing`, or `finished`. `passage` is `null`
+or `{ id, text }`, and `countdownMs` is the remaining countdown in milliseconds.
+During the race, snapshots arrive about every 50 ms. `t` is the server's elapsed
+race time in milliseconds. The race ends when everyone finishes or after 120
+seconds. Results are in finish order, with unfinished players last.
+`finishTime` is milliseconds since the race began, or `null` for an unfinished player.

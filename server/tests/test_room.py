@@ -108,3 +108,11 @@ def test_timeout_rejects_late_keys_and_puts_unfinished_players_last(room):
     assert unfinished.engine.cursor == 2
     assert room.snapshot(123_010) == room.snapshot(150_000)
     assert [row["finishTime"] for row in room.results(150_000)] == [102, None]
+
+
+def test_snapshot_message_time_is_relative_to_the_injected_race_start(room):
+    put_on_track(room, Player("a", "A"))
+    assert room.snapshot_message(3_000) == {
+        "type": "snapshot", "t": 0, "players": room.snapshot(3_000),
+    }
+    assert room.snapshot_message(3_147.5)["t"] == 147.5
