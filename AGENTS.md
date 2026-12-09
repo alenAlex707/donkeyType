@@ -2,8 +2,8 @@
 
 ## Project
 Browser typing-race game: Monkeytype-style typing, with a 3D car race in Three.js
-where typing progress drives the car. Multiplayer comes later via a FastAPI
-WebSocket server (server is the authority).
+where typing progress drives the car. Multiplayer uses an authoritative FastAPI
+WebSocket server.
 
 ## Stack
 - Vanilla JavaScript (ES modules), Vite, `three`
@@ -39,8 +39,12 @@ WebSocket server (server is the authority).
 - Commit at working checkpoints: one commit per logical unit (for example, a
   tested pure module, or a feature that wires modules together). Aim for 2 to 3
   commits per phase.
-- Update the phase list in AGENTS.md inside the final feature commit of the
-  phase, not in a separate docs commit.
+- In the final feature commit of each phase, update the phase list in AGENTS.md
+  and review [the roadmap](docs/ROADMAP.md),
+  [architecture](docs/ARCHITECTURE.md), and [status](docs/STATUS.md) against the
+  implementation and Git history. Update the documents in that commit wherever
+  phase status, acceptance criteria, architecture, verification results, known
+  limitations, deviations, or open decisions have changed.
 - Prompts do not list commit messages. Write clear one-line messages in the
   style "feat: ...", "test: ...", "fix: ...", "docs: ...".
 - After the last commit of a phase, run `git push`. If it fails, stop and report
