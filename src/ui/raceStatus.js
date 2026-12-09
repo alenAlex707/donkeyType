@@ -12,7 +12,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
       <button type="button" hidden>Reload</button>
     </section>
     <section class="room-panel lobby-panel" aria-labelledby="room-title" hidden>
-      <h2 id="room-title"></h2>
+      <h2 id="room-title">Room code <code class="room-code"></code></h2>
       <ul aria-label="Players"></ul>
       <div class="race-actions">
         <button type="button" data-action="copy">Copy invite link</button>
@@ -35,12 +35,14 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
         <button type="button" data-action="leave">Leave room</button>
       </div>
     </section>
+    <p class="room-code-badge" hidden>Room code <code class="room-code"></code></p>
   `;
   document.body.append(overlay);
 
   const connection = overlay.querySelector('.connection-panel');
   const reload = connection.querySelector('button');
   const lobby = overlay.querySelector('.lobby-panel');
+  const codeBadge = overlay.querySelector('.room-code-badge');
   const lobbyPlayers = lobby.querySelector('ul');
   const countdown = overlay.querySelector('.race-countdown');
   const resultsPanel = overlay.querySelector('.results-panel');
@@ -56,7 +58,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
   panel.prepend(waiting);
   panel.append(standings);
 
-  lobby.querySelector('h2').textContent = `Room ${roomCode}`;
+  for (const code of overlay.querySelectorAll('.room-code')) code.textContent = roomCode;
   reload.addEventListener('click', () => location.reload());
   overlay.querySelector('[data-action="start"]').addEventListener('click', onStart);
   overlay.querySelector('[data-action="again"]').addEventListener('click', onStart);
@@ -96,6 +98,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     detail.hidden = !reason;
     reload.hidden = !disconnected;
     lobby.hidden = resultsPanel.hidden = countdown.hidden = panel.hidden = true;
+    codeBadge.hidden = !roomCode;
   }
 
   function showScreen(next, now, countdownMs) {
@@ -110,6 +113,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     screen = next;
     connection.hidden = true;
     lobby.hidden = next !== 'lobby';
+    codeBadge.hidden = !roomCode || next === 'lobby';
     resultsPanel.hidden = next !== 'results';
     panel.hidden = next === 'lobby' || next === 'results';
     waiting.hidden = next !== 'waiting';

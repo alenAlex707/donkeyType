@@ -48,7 +48,8 @@
   font-size: 0.8rem;
 }
 
-.room-entry .race-actions { grid-column: 1 / -1; }
+.room-entry :is(.race-actions, .room-entry-hint) { grid-column: 1 / -1; }
+.room-entry .room-entry-hint { margin: 0; color: #c7d0d9; }
 
 .race-overlay {
   position: fixed;
@@ -60,6 +61,28 @@
 
 .race-overlay > * { grid-area: 1 / 1; }
 .race-overlay > .room-panel { pointer-events: auto; }
+
+.room-code {
+  color: #ffd38c;
+  font: inherit;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.room-code-badge {
+  place-self: end;
+  max-width: calc(100% - 1.5rem);
+  box-sizing: border-box;
+  margin: 0.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid #53606b;
+  border-radius: 0.35rem;
+  background: rgb(24 33 42 / 94%);
+  color: #f4f6f8;
+  font: 0.8rem/1.5 'Cascadia Mono', Consolas, monospace;
+  pointer-events: auto;
+}
 
 .race-countdown {
   min-width: 1.5em;

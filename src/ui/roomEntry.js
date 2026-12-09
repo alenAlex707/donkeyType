@@ -18,6 +18,7 @@ export function mountRoomEntry() {
       <button type="submit">Join room</button>
       <button type="button">Create room</button>
     </div>
+    <p class="room-entry-hint">Create a room to get a code.</p>
   `;
 
   const name = form.elements.namedItem('name');
