@@ -67,23 +67,6 @@ kbd + kbd { margin-left: 1rem; }
   .room-entry .race-actions { grid-column: 1 / -1; }
   .room-entry button { flex: 1; padding-inline: 0.4rem; }
 }
-.room-panel {
-  box-sizing: border-box;
-  width: min(36rem, calc(100% - 2rem));
-  max-height: calc(100% - 2rem);
-  overflow: auto;
-  padding: clamp(1rem, 3vw, 1.5rem);
-  border: 1px solid var(--line);
-  border-top: 2px solid var(--race-accent);
-  border-radius: 0.65rem;
-  background: var(--base);
-  color: var(--text);
-  font: 0.9rem/1.5 'Cascadia Mono', Consolas, monospace;
-}
-
-.room-panel h2 { margin: 0 0 0.75rem; }
-.room-panel ul { margin: 0 0 1rem; padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
-.room-panel p { margin: 0.75rem 0; }
 
 .race-overlay {
   position: fixed;
@@ -93,49 +76,114 @@ kbd + kbd { margin-left: 1rem; }
   pointer-events: none;
 }
 
-.race-overlay > * { grid-area: 1 / 1; }
-.race-overlay > .room-panel { pointer-events: auto; }
+.race-overlay:has(.room-panel:not([hidden]), .race-countdown:not([hidden])) {
+  background: rgb(22 23 25 / 58%);
+}
 
+.room-panel {
+  width: min(26rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--base);
+  pointer-events: auto;
+}
+
+.room-panel h2 {
+  font-size: 1.85rem;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.room-panel .race-actions {
+  margin-top: 1.6rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.room-panel p { color: var(--muted); overflow-wrap: anywhere; }
+.connection-panel button { margin-top: 1rem; }
+.lobby-panel h2 { color: var(--muted); font-weight: 400; font-size: 1.25rem; }
 .room-code {
-  color: #ffd38c;
-  font: inherit;
-  font-weight: bold;
+  color: var(--text);
+  font: 600 1.1em var(--mono);
+  letter-spacing: 0.04em;
   overflow-wrap: anywhere;
   user-select: all;
 }
 
-.room-code-badge {
-  place-self: end;
-  max-width: calc(100% - 1.5rem);
-  box-sizing: border-box;
-  margin: 0.75rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid #53606b;
-  border-radius: 0.35rem;
-  background: var(--base);
-  color: #f4f6f8;
-  font: 0.8rem/1.5 'Cascadia Mono', Consolas, monospace;
+.lobby-panel .room-code { display: block; font-size: 2.3rem; }
+.lobby-panel h3 { margin: 1.4rem 0 0.5rem; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+.lobby-panel ul { margin: 0; padding: 0; list-style: none; }
+.lobby-panel li { padding-block: 0.65rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.copy-status { margin-bottom: 0; }
+.invite-url { margin-top: 0.5rem; }
+
+.race-footer {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: end;
   pointer-events: auto;
 }
 
-.race-countdown {
-  min-width: 1.5em;
-  padding: 0.1em 0.22em;
-  border-radius: 0.2em;
-  background: rgb(24 33 42 / 82%);
-  color: #ffd38c;
-  text-align: center;
-  font: bold clamp(4rem, 14vw, 9rem)/1 'Cascadia Mono', Consolas, monospace;
+.room-reference, .race-standings {
+  margin: 0;
+  padding: 0 var(--gutter);
+  height: 4rem;
+  background: var(--base);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--muted);
 }
 
-.results-scroll { overflow-x: auto; margin-bottom: 1rem; }
-.results-panel table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.results-panel :is(th, td) { padding: 0.3rem 0.5rem; text-align: start; white-space: nowrap; }
-.results-panel td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
-.results-panel thead { border-bottom: 1px solid #53606b; }
-.results-panel .local-result { background: #30404e; color: #ffd38c; }
+.room-reference { flex: none; max-width: 45%; }
+.room-reference code { overflow: auto; max-height: 100%; }
+.race-standings {
+  flex: 1;
+  padding-right: 0;
+  overflow-x: auto;
+  gap: 1.5rem;
+  counter-reset: rank;
+}
 
-.typing-view.rate-limited :is(.typing-passage, .typing-stats) { display: none; }
+.race-standings li { display: flex; align-items: baseline; gap: 0.6rem; white-space: nowrap; }
+.race-standings li::before { counter-increment: rank; content: counter(rank, decimal-leading-zero); font-family: var(--mono); }
+.race-standings span { color: var(--text); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
+.race-standings strong { font-weight: 500; }
 
-.race-status, .race-standings { margin: 0.4rem 0; font-size: 0.9rem; }
-.race-standings { padding-inline-start: 1.5rem; overflow-wrap: anywhere; }
+.race-countdown {
+  font: italic 850 clamp(5rem, 15vw, 10rem)/1 system-ui, sans-serif;
+  letter-spacing: -0.065em;
+}
+
+.race-status { margin: 0 0 0.75rem; font-weight: 600; }
+.rate-limited :is(.typing-passage, .typing-stats) { display: none; }
+
+.results-panel { width: min(44rem, calc(100% - 2rem)); }
+.results-scroll { overflow-x: auto; margin-top: 1.5rem; }
+.results-panel table { border-collapse: collapse; width: 100%; }
+.results-panel :is(th, td) {
+  padding: 0.8rem 0.65rem;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.results-panel th { color: var(--muted); font-weight: 500; font-size: 0.88rem; }
+.results-panel :is(th, td):nth-child(-n+2) { text-align: left; }
+.results-panel td:nth-child(2) { white-space: normal; min-width: 6rem; overflow-wrap: anywhere; }
+.local-result { background: var(--surface); font-weight: 700; }
+
+@media (max-width: 530px) {
+  .results-panel { font-size: 0.82rem; padding: 0.8rem; }
+  .results-panel :is(th, td) { padding: 0.65rem 0.25rem; }
+  .results-panel th { font-size: 0.78rem; }
+  .results-panel td:nth-child(2) { min-width: 4rem; }
+  .room-reference, .race-standings { font-size: 0.85rem; }
+}

@@ -9,14 +9,15 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     <section class="room-panel connection-panel" aria-labelledby="connection-title">
       <h2 id="connection-title" role="status"></h2>
       <p class="connection-detail" hidden></p>
-      <button type="button" hidden>Reload</button>
+      <button type="button" class="primary" hidden>Reload</button>
     </section>
     <section class="room-panel lobby-panel" aria-labelledby="room-title" hidden>
-      <h2 id="room-title">Room code <code class="room-code"></code></h2>
-      <ul aria-label="Players"></ul>
+      <h2 id="room-title">Room <code class="room-code"></code></h2>
+      <h3>Drivers</h3>
+      <ul aria-label="Drivers"></ul>
       <div class="race-actions">
         <button type="button" data-action="copy">Copy invite link</button>
-        <button type="button" data-action="start">Start</button>
+        <button type="button" class="primary" data-action="start">Start</button>
       </div>
       <p class="copy-status" role="status" hidden></p>
       <input class="invite-url" aria-label="Invite link" readonly hidden>
@@ -31,18 +32,21 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
         </table>
       </div>
       <div class="race-actions">
-        <button type="button" data-action="again">Race again</button>
+        <button type="button" class="primary" data-action="again">Race again</button>
         <button type="button" data-action="leave">Leave room</button>
       </div>
     </section>
-    <p class="room-code-badge" hidden>Room code <code class="room-code"></code></p>
+    <footer class="race-footer">
+      <ol class="race-standings" aria-label="Standings" hidden></ol>
+      <p class="room-reference" hidden>Room <code class="room-code"></code></p>
+    </footer>
   `;
   document.body.append(overlay);
 
   const connection = overlay.querySelector('.connection-panel');
   const reload = connection.querySelector('button');
   const lobby = overlay.querySelector('.lobby-panel');
-  const codeBadge = overlay.querySelector('.room-code-badge');
+  const roomReference = overlay.querySelector('.room-reference');
   const lobbyPlayers = lobby.querySelector('ul');
   const countdown = overlay.querySelector('.race-countdown');
   const resultsPanel = overlay.querySelector('.results-panel');
@@ -51,11 +55,8 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
   waiting.className = 'race-status';
   waiting.setAttribute('role', 'status');
   waiting.hidden = true;
-  const standings = document.createElement('ol');
-  standings.className = 'race-standings';
-  standings.setAttribute('aria-label', 'Standings');
+  const standings = overlay.querySelector('.race-standings');
   panel.prepend(waiting);
-  panel.append(standings);
   setRateLimited(false);
 
   for (const code of overlay.querySelectorAll('.room-code')) code.textContent = roomCode;
@@ -98,7 +99,8 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     detail.hidden = !reason;
     reload.hidden = !disconnected;
     lobby.hidden = resultsPanel.hidden = countdown.hidden = panel.hidden = true;
-    codeBadge.hidden = !roomCode;
+    standings.hidden = true;
+    roomReference.hidden = !roomCode;
   }
 
   function showScreen(next, now, countdownMs) {
@@ -113,9 +115,10 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     screen = next;
     connection.hidden = true;
     lobby.hidden = next !== 'lobby';
-    codeBadge.hidden = !roomCode || next === 'lobby';
+    roomReference.hidden = !roomCode || next === 'lobby';
     resultsPanel.hidden = next !== 'results';
     panel.hidden = next === 'lobby' || next === 'results';
+    standings.hidden = panel.hidden;
     waiting.hidden = next !== 'waiting';
     updateClock(now);
   }
@@ -134,21 +137,22 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
   }
 
   function showPlayers(players) {
-    setList(lobbyPlayers, players.map(({ name }) => name));
+    setList(lobbyPlayers, players);
   }
 
   function setRateLimited(limited) {
     panel.classList.toggle('rate-limited', limited);
     waiting.textContent = limited
-      ? 'Rate limited. Too many keystrokes arrived at once. You can race again next round.'
-      : 'Finished! Waiting for others...';
+      ? 'Keystroke limit exceeded. Rejoin next round.'
+      : 'Finished. Waiting for other drivers…';
   }
 
   function showStandings(players) {
     const ordered = [...players].sort((a, b) => b.progress - a.progress);
-    setList(standings, ordered.map(({ name, progress, finished, rateLimited }) => (
-      `${name} · ${rateLimited ? 'Rate limited' : `${Math.round(progress * 100)}%${finished ? ' ✓' : ''}`}`
-    )));
+    setList(standings, ordered.map(({ name, progress, finished, rateLimited }) => ({
+      name,
+      value: rateLimited ? 'Rate limited' : finished ? 'Finished' : `${Math.round(progress * 100)}%`,
+    })));
   }
 
   function showResults(results, localId) {
@@ -168,10 +172,17 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
 }
 
 function setList(list, rows) {
-  if (rows.length === list.childElementCount && rows.every((text, index) => text === list.children[index].textContent)) return;
-  list.replaceChildren(...rows.map((text) => {
-    const row = document.createElement('li');
-    row.textContent = text;
-    return row;
-  }));
+  // Snapshots arrive frequently, so keep unchanged driver labels in place.
+  while (list.childElementCount > rows.length) list.lastElementChild.remove();
+  rows.forEach(({ name, value }, index) => {
+    let row = list.children[index];
+    if (!row) {
+      row = document.createElement('li');
+      row.append(document.createElement('span'));
+      if (value !== undefined) row.append(document.createElement('strong'));
+      list.append(row);
+    }
+    if (row.firstChild.textContent !== name) row.firstChild.textContent = name;
+    if (value !== undefined && row.lastChild.textContent !== value) row.lastChild.textContent = value;
+  });
 }
