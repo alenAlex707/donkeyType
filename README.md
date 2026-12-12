@@ -1,7 +1,7 @@
 # Donkeytype
 
-Donkeytype is a browser typing game where your progress through a passage drives a car around a 3D track. Solo runs track typing speed and accuracy, and your personal best can race alongside you as a ghost car.
+Donkeytype is a browser typing game where your progress through a passage drives an open-wheel car around a 3D circuit. Each round generates a new layout. Solo runs track typing speed and accuracy, and your personal best can race alongside you as a ghost car on the current circuit.
 
-The game is in active development. Multiplayer race rooms, lobby screens, and race results are still taking shape.
+Multiplayer lets you share a room code and race friends on the same generated circuit. Each rematch gets a new layout.
 
 The browser client is built with vanilla JavaScript, Vite, and Three.js. A FastAPI WebSocket server tracks multiplayer races and calculates results from players’ keystrokes.

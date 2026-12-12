@@ -17,13 +17,19 @@ function seededRandom(seed) {
 function makeCurve(random, variation) {
   const width = 24 + random() * 9;
   const depth = 17 + random() * 6;
+  const sweep = random() * Math.PI * 2;
+  const kink = random() * Math.PI * 2;
   const count = 12;
   const points = Array.from({ length: count }, (_, index) => {
     // Preserve a straight approach to the grid while varying the rest of the lap.
     const onGrid = index < 2;
     const turn = Math.PI * (0.5 + (1 - 2 * index) / count);
-    const angle = turn + (onGrid ? 0 : (random() - 0.5) * 0.17 * variation);
-    const radius = onGrid ? 1 : 1 + (random() - 0.5) * 0.43 * variation;
+    const angle = turn + (onGrid ? 0 : (random() - 0.5) * 0.13 * variation);
+    const waveAngle = onGrid ? Math.PI / 2 : angle;
+    // Broad lobes create sweepers and infield bends without jagged consecutive corners.
+    const bulge = 0.21 * Math.cos(waveAngle * 2 + sweep) + 0.105 * Math.cos(waveAngle * 3 + kink);
+    const jitter = onGrid ? 0 : (random() - 0.5) * 0.12;
+    const radius = 1 + (bulge + jitter) * variation;
     return new THREE.Vector3(Math.cos(angle) * width * radius, 0, Math.sin(angle) * depth * radius);
   });
 
@@ -61,7 +67,8 @@ export function generateCircuit(seed) {
     const candidate = makeCurve(random, variation);
     if (hasTrackClearance(candidate)) return candidate;
   }
-  return makeCurve(random, 0);
+  const gentle = makeCurve(random, 0.13);
+  return hasTrackClearance(gentle) ? gentle : makeCurve(random, 0);
 }
 
 export function getTrackPoint(circuit, progress) {

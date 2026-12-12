@@ -6,13 +6,15 @@ import {
 import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
 import { generateCircuit } from './scene/circuit.js';
+import { setGridSignal } from './scene/circuitDetails.js';
 import { attachNameTag, disposeNameTag } from './scene/nameTag.js';
 import { setupScene } from './scene/sceneSetup.js';
 import { smoothTowards } from './scene/smoothing.js';
 import { createSpeedEffects } from './scene/speedEffects.js';
-import { createTrack } from './scene/track.js';
+import { createTrack, disposeMeshes } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
+import { mountCircuitHud } from './ui/circuitHud.js';
 import { mountRaceStatus } from './ui/raceStatus.js';
 import { leaveRoom, mountRoomEntry } from './ui/roomEntry.js';
 import { getScreen } from './ui/screens.js';
@@ -22,6 +24,7 @@ const params = new URLSearchParams(location.search);
 const room = params.get('room');
 const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
 const speedEffects = createSpeedEffects(camera);
+const circuitHud = mountCircuitHud();
 
 let trackSeed;
 let circuit;
@@ -42,15 +45,12 @@ function useCircuit(seed) {
   if (trackSeed === seed) return;
   if (trackMesh) {
     scene.remove(trackMesh);
-    trackMesh.traverse((object) => {
-      if (!object.isMesh) return;
-      object.geometry.dispose();
-      object.material.dispose();
-    });
+    disposeMeshes(trackMesh);
   }
 
   trackSeed = seed;
   circuit = generateCircuit(seed);
+  circuitHud.setCircuit(circuit.getSpacedPoints(90).map(({ x, z }) => [x, z]));
   trackMesh = createTrack(circuit);
   scene.add(trackMesh);
   resetPending = true;
@@ -66,6 +66,7 @@ function advanceProgress(current, target, delta) {
 function resetRace({ id, text }) {
   const [seed] = crypto.getRandomValues(new Uint32Array(1));
   useCircuit(seed === trackSeed ? (seed ^ 1) >>> 0 : seed);
+  setGridSignal(trackMesh, 'racing');
   const bestRun = loadBestRun(id);
   ghostTimeline = bestRun?.text === text ? buildTimeline(text, bestRun.log) : [];
   ghost.visible = ghostTimeline.at(-1)?.progress === 1;
@@ -80,7 +81,7 @@ function finishRace({ id, text }, run) {
 }
 
 function mountMultiplayer(roomCode) {
-  const lanes = [0, -1.16, 1.16, -2.32, 2.32];
+  const lanes = [0, -1.65, 1.65, -3.30, 3.30];
   const colors = [0x56d9ff, 0xf778d0, 0x9bdd55, 0xb8a2ff, 0xffdf65];
   const roster = new Map();
   let localId;
@@ -94,7 +95,7 @@ function mountMultiplayer(roomCode) {
   let leaving = false;
 
   // Narrow the cars so all five lanes fit inside the painted track edges.
-  car.scale.x = 0.72;
+  car.scale.x = 0.84;
   function startRace() {
     if (status === 'lobby' || status === 'finished') client.start();
   }
@@ -125,10 +126,7 @@ function mountMultiplayer(roomCode) {
       disposeNameTag(entry.tag);
       if (entry.car) {
         scene.remove(entry.car);
-        for (const mesh of entry.car.children) {
-          mesh.geometry.dispose();
-          mesh.material.dispose();
-        }
+        disposeMeshes(entry.car);
       }
       roster.delete(id);
     }
@@ -173,6 +171,7 @@ function mountMultiplayer(roomCode) {
     }
 
     status = nextStatus;
+    setGridSignal(trackMesh, status);
     const localDone = localFinished || rateLimitedProgress !== null;
     view.setInputLocked(status !== 'racing' || localDone);
     // The results table needs the separate, authoritative finished message.
@@ -274,6 +273,7 @@ function frame(time) {
   resetPending = false;
 
   displayedProgress = reset ? 0 : advanceProgress(displayedProgress, targetProgress, deltaSeconds);
+  circuitHud.draw(displayedProgress);
   updateCar(car, circuit, displayedProgress, multiplayer?.localOffset);
   multiplayer?.draw(time);
 

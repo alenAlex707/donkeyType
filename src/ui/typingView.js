@@ -31,8 +31,20 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
 
   const passage = document.createElement('p');
   passage.className = 'typing-passage';
-  const stats = document.createElement('p');
+  const stats = document.createElement('div');
   stats.className = 'typing-stats';
+  stats.innerHTML = `
+    <dl class="telemetry">
+      <div><dt>Net WPM</dt><dd data-stat="wpm">0</dd></div>
+      <div><dt>Accuracy</dt><dd data-stat="accuracy">100%</dd></div>
+      <div><dt>Lap progress</dt><dd data-stat="progress">0%</dd></div>
+    </dl>
+    <p class="personal-best" hidden></p>
+  `;
+  const wpmStat = stats.querySelector('[data-stat="wpm"]');
+  const accuracyStat = stats.querySelector('[data-stat="accuracy"]');
+  const progressStat = stats.querySelector('[data-stat="progress"]');
+  const bestStat = stats.querySelector('.personal-best');
   panel.append(passage, stats);
   document.body.append(panel);
 
@@ -126,17 +138,19 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
       renderedState = state;
     }
 
-    const wpm = Math.round(getNetWpm(state, now));
-    const accuracy = Math.round(getAccuracy(state) * 100);
-    const progress = Math.round(getCurrentProgress() * 100);
-    const summary = [`${wpm} WPM`, `${accuracy}% accuracy`, `${progress}% progress`];
-    if (bestLabel) summary.push(bestLabel);
-    const statsText = summary.join(' · ');
-    if (stats.textContent !== statsText) stats.textContent = statsText;
+    setText(wpmStat, String(Math.round(getNetWpm(state, now))));
+    setText(accuracyStat, `${Math.round(getAccuracy(state) * 100)}%`);
+    setText(progressStat, `${Math.round(getCurrentProgress() * 100)}%`);
+    setText(bestStat, bestLabel);
+    if (bestStat.hidden !== !bestLabel) bestStat.hidden = !bestLabel;
 
     requestAnimationFrame(render);
   }
 
   requestAnimationFrame(render);
   return { panel, setPassage, setInputLocked };
+}
+
+function setText(element, text) {
+  if (element.textContent !== text) element.textContent = text;
 }
