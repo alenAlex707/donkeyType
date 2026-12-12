@@ -9,16 +9,16 @@ export function leaveRoom() {
 
 export function mountRoomEntry() {
   const form = document.createElement('form');
-  form.className = 'room-panel room-entry';
+  form.className = 'room-entry';
   form.setAttribute('aria-label', 'Multiplayer');
   form.innerHTML = `
-    <label>Name <input name="name" autocomplete="nickname"></label>
-    <label>Room code <input name="room" required></label>
+    <div class="shortcuts"><kbd>Enter</kbd> Restart <kbd>Esc</kbd> New passage</div>
+    <input aria-label="Name" placeholder="Name" name="name" autocomplete="nickname">
+    <input aria-label="Room code" placeholder="Room code" name="room" required>
     <div class="race-actions">
       <button type="submit">Join room</button>
-      <button type="button">Create room</button>
+      <button type="button" class="primary">Create room</button>
     </div>
-    <p class="room-entry-hint">Create a room to get a code.</p>
   `;
 
   const name = form.elements.namedItem('name');

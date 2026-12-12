@@ -21,7 +21,7 @@ export function getRaceStartTime() {
 }
 
 function bestTimeLabel(run) {
-  return run ? `Best to beat ${(run.duration / 1000).toFixed(2)} s` : '';
+  return run ? `Best ${(run.duration / 1000).toFixed(2)} s` : '';
 }
 
 export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFinish }) {
@@ -35,9 +35,9 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   stats.className = 'typing-stats';
   stats.innerHTML = `
     <dl class="telemetry">
-      <div><dt>Net WPM</dt><dd data-stat="wpm">0</dd></div>
-      <div><dt>Accuracy</dt><dd data-stat="accuracy">100%</dd></div>
-      <div><dt>Lap progress</dt><dd data-stat="progress">0%</dd></div>
+      <div><dt>wpm</dt><dd data-stat="wpm">0</dd></div>
+      <div><dt>accuracy</dt><dd data-stat="accuracy">100%</dd></div>
+      <div><dt>lap</dt><dd data-stat="progress">0%</dd></div>
     </dl>
     <p class="personal-best" hidden></p>
   `;
@@ -46,7 +46,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   const progressStat = stats.querySelector('[data-stat="progress"]');
   const bestStat = stats.querySelector('.personal-best');
   panel.append(passage, stats);
-  document.body.append(panel);
+  document.querySelector('.dashboard').append(panel);
 
   let currentPassage;
   let bestLabel = '';

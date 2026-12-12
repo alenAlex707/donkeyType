@@ -1,8 +1,8 @@
 export function mountCircuitHud() {
   const panel = document.createElement('aside');
   panel.className = 'circuit-hud';
-  panel.innerHTML = '<h2>Circuit</h2><canvas width="344" height="204" role="img" aria-label="Circuit and your position"></canvas>';
-  document.body.append(panel);
+  panel.innerHTML = '<canvas width="344" height="204" role="img" aria-label="Circuit and your position"></canvas>';
+  document.querySelector('.dashboard').append(panel);
 
   const canvas = panel.querySelector('canvas');
   const context = canvas.getContext('2d');
@@ -32,11 +32,8 @@ export function mountCircuitHud() {
     context.moveTo(...projected[0]);
     for (const point of projected.slice(1)) context.lineTo(...point);
     context.closePath();
-    context.lineWidth = 9;
-    context.strokeStyle = '#303b4b';
-    context.stroke();
-    context.lineWidth = 3;
-    context.strokeStyle = '#d0dbe4';
+    context.lineWidth = 4;
+    context.strokeStyle = '#96989d';
     context.stroke();
 
     // Arc-length samples let the map marker use the same progress as the car.
@@ -48,7 +45,9 @@ export function mountCircuitHud() {
     const y = start[1] + (end[1] - start[1]) * fraction;
     context.beginPath();
     context.arc(x, y, 8, 0, Math.PI * 2);
-    context.fillStyle = '#ff5f55';
+    context.strokeStyle = '#161719';
+    context.stroke();
+    context.fillStyle = '#e8e8e5';
     context.fill();
   }
 
