@@ -1,4 +1,5 @@
 import { isBetterRun } from '../engine/replay.js';
+import { isTypingKey } from '../engine/typingEngine.js';
 
 function runKey(passageId) {
   return `donkeytype:best:${passageId}`;
@@ -12,7 +13,7 @@ function isStoredRun(run) {
 
   // Reject damaged entries before their timestamps reach the replay search.
   const validLog = run.log.every((event, index) => (
-    typeof event?.key === 'string' && (event.key.length === 1 || event.key === 'Backspace') &&
+    isTypingKey(event?.key) &&
     Number.isFinite(event.timestamp) && event.timestamp >= (run.log[index - 1]?.timestamp ?? 0)
   ));
   return validLog && run.log.at(-1).timestamp - run.log[0].timestamp === run.duration;

@@ -127,5 +127,52 @@
       {"key":"😀","timestamp":250}
     ],
     "expected": {"cursor":1,"typed":"a","finished":false,"progress":0.3333333333333333,"totalKeystrokes":1,"correctKeystrokes":1}
+  },
+  {
+    "name": "Ctrl+Backspace deletes a mistyped word and preserves the preceding space",
+    "text": "cat dog runs",
+    "events": [
+      {"key":"c","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"t","timestamp":500},
+      {"key":" ","timestamp":750},
+      {"key":"d","timestamp":1000},
+      {"key":"x","timestamp":1250},
+      {"key":"g","timestamp":1500},
+      {"key":"Ctrl+Backspace","timestamp":1750}
+    ],
+    "expected": {"cursor":4,"typed":"cat ","finished":false,"progress":0.3333333333333333,"totalKeystrokes":7,"correctKeystrokes":6}
+  },
+  {
+    "name": "Ctrl+Backspace skips trailing spaces and deletes the previous word",
+    "text": "cat dog runs",
+    "events": [
+      {"key":"c","timestamp":0},
+      {"key":"a","timestamp":250},
+      {"key":"t","timestamp":500},
+      {"key":" ","timestamp":750},
+      {"key":"d","timestamp":1000},
+      {"key":"o","timestamp":1250},
+      {"key":"g","timestamp":1500},
+      {"key":" ","timestamp":1750},
+      {"key":"Ctrl+Backspace","timestamp":2000},
+      {"key":"d","timestamp":2250},
+      {"key":"o","timestamp":2500},
+      {"key":"g","timestamp":2750},
+      {"key":" ","timestamp":3000},
+      {"key":"r","timestamp":3250},
+      {"key":"u","timestamp":3500},
+      {"key":"n","timestamp":3750},
+      {"key":"s","timestamp":4000}
+    ],
+    "expected": {"cursor":12,"typed":"cat dog runs","finished":true,"progress":1,"totalKeystrokes":16,"correctKeystrokes":16}
+  },
+  {
+    "name": "Ctrl+Backspace leaves an empty typing buffer untouched",
+    "text": "cat",
+    "events": [
+      {"key":"Ctrl+Backspace","timestamp":0}
+    ],
+    "expected": {"cursor":0,"typed":"","finished":false,"progress":0,"totalKeystrokes":0,"correctKeystrokes":0}
   }
 ]

@@ -24,20 +24,29 @@ class Engine:
 
 def is_typing_key(key: object) -> bool:
     return isinstance(key, str) and (
-        key == "Backspace"
+        key in {"Backspace", "Ctrl+Backspace"}
         or (len(key) == 1 and ord(key) <= 0xFFFF and category(key) not in {"Cc", "Cf", "Cs", "Zl", "Zp"})
     )
+
+
+def _previous_word(typed: list[str], cursor: int) -> int:
+    while cursor > 0 and category(typed[cursor - 1]) == "Zs":
+        cursor -= 1
+    while cursor > 0 and category(typed[cursor - 1]) != "Zs":
+        cursor -= 1
+    return cursor
 
 
 def handle_key(state: Engine, key: str, timestamp: float) -> None:
     if state.finished or not is_typing_key(key):
         return
 
-    if key == "Backspace":
+    if key in {"Backspace", "Ctrl+Backspace"}:
         if state.cursor == 0:
             return
-        state.typed.pop()
-        state.cursor -= 1
+        cursor = state.cursor - 1 if key == "Backspace" else _previous_word(state.typed, state.cursor)
+        del state.typed[cursor:]
+        state.cursor = cursor
     else:
         if state.cursor == len(state._target):
             return

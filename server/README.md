@@ -28,7 +28,7 @@ and is deleted when its last player disconnects.
 | --- | --- |
 | `{"type":"join","name":"Ada"}` | Join the lobby and receive `welcome` with your `playerId`. |
 | `{"type":"start"}` | Start a 3-second countdown. Any joined player can start from the lobby or start a rematch after the result. |
-| `{"type":"key","key":"a"}` | Send a single printable character or `Backspace`. The server timestamps it and updates the player's engine during the race. |
+| `{"type":"key","key":"a"}` | Send a single printable character, `Backspace`, or `Ctrl+Backspace` for word deletion. The server timestamps it and updates the player's engine during the race. |
 
 The server sends the following messages.
 
@@ -53,8 +53,8 @@ rate-limited attempts after ranked finishes.
 ## Keystroke rate limit
 
 Each player starts a race with a budget of 16 keystrokes. The server refills it
-at 25 keystrokes per second up to that cap. Printable characters and `Backspace`
-each spend one token. The first over-budget input ends that player's attempt.
+at 25 keystrokes per second up to that cap. A printable key, `Backspace`, or
+`Ctrl+Backspace` each spends one token. The first over-budget input ends that player's attempt.
 The server freezes their progress and stats for the round and sends the
 `rateLimited` notice. The player remains in the room and can race again with
 a fresh budget. The server uses its own timestamps throughout.

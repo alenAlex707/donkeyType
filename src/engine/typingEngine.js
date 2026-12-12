@@ -13,20 +13,29 @@ export function createEngine(text) {
 }
 
 export function isTypingKey(key) {
-  return key === 'Backspace' || (key.length === 1 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(key));
+  return typeof key === 'string' && (key === 'Backspace' || key === 'Ctrl+Backspace' ||
+    (key.length === 1 && !/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(key)));
+}
+
+function previousWord(typed, cursor) {
+  const space = /\p{Zs}/u;
+  while (cursor > 0 && space.test(typed[cursor - 1])) cursor--;
+  while (cursor > 0 && !space.test(typed[cursor - 1])) cursor--;
+  return cursor;
 }
 
 export function handleKey(state, key, timestamp) {
   if (state.finished || !isTypingKey(key)) return state;
 
-  if (key === 'Backspace') {
+  if (key === 'Backspace' || key === 'Ctrl+Backspace') {
     if (state.cursor === 0) return state;
+    const cursor = key === 'Backspace' ? state.cursor - 1 : previousWord(state.typed, state.cursor);
 
     // Record deletions for replay while keeping the original attempts in accuracy.
     return {
       ...state,
-      typed: state.typed.slice(0, -1),
-      cursor: state.cursor - 1,
+      typed: state.typed.slice(0, cursor),
+      cursor,
       log: [...state.log, { key, timestamp }],
     };
   }

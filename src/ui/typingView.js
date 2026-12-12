@@ -78,12 +78,13 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   }
 
   window.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    const wordDelete = event.ctrlKey && event.key === 'Backspace';
+    if ((event.ctrlKey && !wordDelete) || event.metaKey || event.altKey || event.isComposing) return;
     // Form controls need their own typing and keyboard activation.
     if (event.target instanceof HTMLElement &&
         (event.target.isContentEditable || event.target.closest('input, textarea, select, button, a'))) return;
 
-    const { key } = event;
+    const key = wordDelete ? 'Ctrl+Backspace' : event.key;
     if (key === 'Enter' || key === 'Escape') {
       event.preventDefault();
       if (event.repeat) return;
@@ -96,7 +97,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     }
 
     if (!isTypingKey(key)) return;
-    if (key === ' ' || key === 'Backspace') event.preventDefault();
+    if (key === ' ' || event.key === 'Backspace') event.preventDefault();
     if (inputLocked) return;
     const previous = state;
     state = handleKey(previous, key, performance.now());
