@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTrackPoint } from './track.js';
+import { getTrackPoint } from './circuit.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sideways = new THREE.Vector3();
@@ -25,8 +25,8 @@ export function createCar({ color = 0xea802c, ghost = false } = {}) {
   return car;
 }
 
-export function updateCar(car, t, lateralOffset = 0) {
-  const { position, tangent } = getTrackPoint(t);
+export function updateCar(car, circuit, t, lateralOffset = 0) {
+  const { position, tangent } = getTrackPoint(circuit, t);
   // A tangent-relative offset keeps the ghost alongside the player through turns.
   sideways.crossVectors(up, tangent).normalize();
   car.position.copy(position).addScaledVector(sideways, lateralOffset);

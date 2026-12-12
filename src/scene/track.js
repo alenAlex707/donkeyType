@@ -1,27 +1,7 @@
 import * as THREE from 'three';
+import { getTrackPoint, roadWidth } from './circuit.js';
 
-const roadWidth = 6;
 const segments = 256;
-
-export const curve = new THREE.CatmullRomCurve3([
-  new THREE.Vector3(-12, 0, 10),
-  new THREE.Vector3(1, 0, 11),
-  new THREE.Vector3(13, 0, 8),
-  new THREE.Vector3(19, 0, 2),
-  new THREE.Vector3(17, 0, -6),
-  new THREE.Vector3(8, 0, -11),
-  new THREE.Vector3(-4, 0, -9),
-  new THREE.Vector3(-14, 0, -12),
-  new THREE.Vector3(-21, 0, -6),
-  new THREE.Vector3(-22, 0, 3),
-], true);
-
-// A denser length map keeps distance traveled per second consistent on turns.
-curve.arcLengthDivisions = 1000;
-
-export function getTrackPoint(t) {
-  return { position: curve.getPointAt(t), tangent: curve.getTangentAt(t) };
-}
 
 function createRibbon(samples, inner, outer, height, color) {
   const vertices = [];
@@ -50,7 +30,7 @@ function createRibbon(samples, inner, outer, height, color) {
   return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color }));
 }
 
-export function createTrack() {
+export function createTrack(circuit) {
   const track = new THREE.Group();
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(180, 180),
@@ -59,7 +39,7 @@ export function createTrack() {
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.05;
 
-  const samples = Array.from({ length: segments }, (_, i) => getTrackPoint(i / segments));
+  const samples = Array.from({ length: segments }, (_, i) => getTrackPoint(circuit, i / segments));
   const edge = roadWidth / 2;
   track.add(ground, createRibbon(samples, -edge, edge, 0, 0x353b42));
 

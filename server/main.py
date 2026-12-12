@@ -50,6 +50,7 @@ def room_state(room: Room, timestamp: float) -> dict:
         "status": room.status,
         "players": [{"id": player.id, "name": player.name} for player in room.players.values()],
         "passage": asdict(room.passage) if room.passage is not None else None,
+        "trackSeed": room.track_seed,
         "countdownMs": room.remaining_countdown_ms(timestamp),
     }
 
@@ -148,8 +149,12 @@ async def race_socket(socket: WebSocket, room_code: str) -> None:
                         limited_progress = live.room.handle_key(player_id, message.get("key"), timestamp)
                         if limited_progress is not None:
                             await socket.send_json({"type": "rateLimited", "progress": limited_progress})
-                    elif live.room.start(timestamp):
-                        await broadcast(live, room_state(live.room, timestamp))
+                    else:
+                        seed = random.getrandbits(32)
+                        if seed == live.room.track_seed:
+                            seed ^= 1
+                        if live.room.start(timestamp, seed):
+                            await broadcast(live, room_state(live.room, timestamp))
     except WebSocketDisconnect:
         pass
     finally:

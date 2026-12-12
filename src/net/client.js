@@ -29,10 +29,11 @@ export function connect(url, handlers) {
   const socket = new WebSocket(url);
   const routes = new Map([
     ['welcome', [handlers.onWelcome, (message) => typeof message.playerId === 'string']],
-    ['roomState', [handlers.onRoomState, ({ status, players, passage, countdownMs }) => (
+    ['roomState', [handlers.onRoomState, ({ status, players, passage, countdownMs, trackSeed }) => (
       statuses.includes(status) && Array.isArray(players) && players.every(isPlayer) &&
       (passage === null || (typeof passage?.id === 'string' && typeof passage.text === 'string')) &&
-      Number.isFinite(countdownMs) && countdownMs >= 0
+      Number.isFinite(countdownMs) && countdownMs >= 0 &&
+      (trackSeed == null || (Number.isInteger(trackSeed) && trackSeed >= 0 && trackSeed <= 0xffffffff))
     )]],
     ['snapshot', [handlers.onSnapshot, ({ t, players }) => (
       Number.isFinite(t) && t >= 0 && Array.isArray(players) && players.every(isScore)

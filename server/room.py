@@ -42,6 +42,7 @@ class Room:
     players: dict[str, Player] = field(default_factory=dict, init=False)
     status: Literal["lobby", "countdown", "racing", "finished"] = field(default="lobby", init=False)
     passage: Passage | None = field(default=None, init=False)
+    track_seed: int | None = field(default=None, init=False)
     race_start_ms: float | None = field(default=None, init=False)
     finished_at_ms: float | None = field(default=None, init=False)
 
@@ -54,10 +55,11 @@ class Room:
     def leave(self, player_id: str) -> None:
         self.players.pop(player_id, None)
 
-    def start(self, now_ms: float) -> bool:
+    def start(self, now_ms: float, track_seed: int) -> bool:
         if self.status not in {"lobby", "finished"} or not self.players:
             return False
         self.passage = self.pick_passage()
+        self.track_seed = track_seed
         self.race_start_ms = now_ms + COUNTDOWN_MS
         self.finished_at_ms = None
         for player in self.players.values():

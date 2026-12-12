@@ -23,6 +23,7 @@ def state_with(status):
 def test_two_clients_race_on_the_server_clock(monkeypatch):
     clock = [10_000]
     monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    monkeypatch.setattr(main.random, "getrandbits", lambda bits: 42)
     # Keep the fixed-time transport trace within one allowed keystroke burst.
     monkeypatch.setattr(main, "PASSAGES", (Passage("test-cat", "cat"),))
     empty_room = Event()
@@ -59,12 +60,14 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             countdown = receive_until(first, state_with("countdown"))
             assert countdown == receive_until(second, state_with("countdown"))
             assert countdown["countdownMs"] == 3_000
+            assert countdown["trackSeed"] == 42
             text = countdown["passage"]["text"]
             assert countdown["passage"]["id"]
 
             clock[0] = 13_000
-            assert receive_until(first, state_with("racing"))["countdownMs"] == 0
-            receive_until(second, state_with("racing"))
+            racing = receive_until(first, state_with("racing"))
+            assert racing["countdownMs"] == 0 and racing["trackSeed"] == 42
+            assert racing == receive_until(second, state_with("racing"))
             empty = receive_until(first, lambda message: message["type"] == "snapshot")
             assert empty["t"] == 0
             assert [player["progress"] for player in empty["players"]] == [0, 0]
@@ -100,8 +103,9 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             text = "a" * (BURST_CAPACITY + 1)
             monkeypatch.setattr(main, "PASSAGES", (Passage("test-limit", text),))
             first.send_json({"type": "start"})
-            receive_until(first, state_with("countdown"))
-            receive_until(second, state_with("countdown"))
+            rematch = receive_until(first, state_with("countdown"))
+            assert rematch["trackSeed"] == 43
+            assert rematch == receive_until(second, state_with("countdown"))
             clock[0] += 3_000
             receive_until(first, state_with("racing"))
             receive_until(second, state_with("racing"))

@@ -5,6 +5,7 @@ import {
 } from './net/interpolation.js';
 import { createCar, updateCar } from './scene/car.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
+import { generateCircuit } from './scene/circuit.js';
 import { attachNameTag, disposeNameTag } from './scene/nameTag.js';
 import { setupScene } from './scene/sceneSetup.js';
 import { smoothTowards } from './scene/smoothing.js';
@@ -21,7 +22,10 @@ const params = new URLSearchParams(location.search);
 const room = params.get('room');
 const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
 const speedEffects = createSpeedEffects(camera);
-scene.add(createTrack());
+
+let trackSeed;
+let circuit;
+let trackMesh;
 
 let displayedProgress = 0;
 let ghostProgress = 0;
@@ -33,8 +37,24 @@ const car = createCar();
 const ghost = room === null ? createCar({ color: 0x79ddff, ghost: true }) : null;
 scene.add(car);
 if (ghost) scene.add(ghost);
-updateCar(car, displayedProgress);
-updateChaseCamera(camera, car);
+
+function useCircuit(seed) {
+  if (trackSeed === seed) return;
+  if (trackMesh) {
+    scene.remove(trackMesh);
+    trackMesh.traverse((object) => {
+      if (!object.isMesh) return;
+      object.geometry.dispose();
+      object.material.dispose();
+    });
+  }
+
+  trackSeed = seed;
+  circuit = generateCircuit(seed);
+  trackMesh = createTrack(circuit);
+  scene.add(trackMesh);
+  resetPending = true;
+}
 
 function advanceProgress(current, target, delta) {
   const next = smoothTowards(current, target, tuning.progressRate, delta);
@@ -44,6 +64,8 @@ function advanceProgress(current, target, delta) {
 }
 
 function resetRace({ id, text }) {
+  const [seed] = crypto.getRandomValues(new Uint32Array(1));
+  useCircuit(seed === trackSeed ? (seed ^ 1) >>> 0 : seed);
   const bestRun = loadBestRun(id);
   ghostTimeline = bestRun?.text === text ? buildTimeline(text, bestRun.log) : [];
   ghost.visible = ghostTimeline.at(-1)?.progress === 1;
@@ -129,10 +151,11 @@ function mountMultiplayer(roomCode) {
     }
   }
 
-  function onRoomState({ status: nextStatus, players, passage, countdownMs }) {
+  function onRoomState({ status: nextStatus, players, passage, countdownMs, trackSeed: raceSeed }) {
     const receivedAt = performance.now();
     updateRoster(players);
     if (passage && (passage.id !== passageId || (nextStatus === 'countdown' && status !== 'countdown'))) {
+      if (raceSeed !== null && raceSeed !== undefined) useCircuit(raceSeed);
       passageId = passage.id;
       localFinished = false;
       rateLimitedProgress = null;
@@ -229,12 +252,13 @@ function mountMultiplayer(roomCode) {
       raceView.updateClock(now);
       const renderTime = serverNow(clockSync, now) - tuning.opponentInterpolationDelayMs;
       for (const entry of roster.values()) {
-        if (entry.car) updateCar(entry.car, sampleAt(entry.track, renderTime), lanes[entry.lane]);
+        if (entry.car) updateCar(entry.car, circuit, sampleAt(entry.track, renderTime), lanes[entry.lane]);
       }
     },
   };
 }
 
+if (room !== null) useCircuit(0);
 const multiplayer = room === null ? null : mountMultiplayer(room);
 if (!multiplayer) {
   mountTypingView({ onReset: resetRace, onFinish: finishRace });
@@ -250,7 +274,7 @@ function frame(time) {
   resetPending = false;
 
   displayedProgress = reset ? 0 : advanceProgress(displayedProgress, targetProgress, deltaSeconds);
-  updateCar(car, displayedProgress, multiplayer?.localOffset);
+  updateCar(car, circuit, displayedProgress, multiplayer?.localOffset);
   multiplayer?.draw(time);
 
   if (reset) ghostProgress = 0;
@@ -258,7 +282,7 @@ function frame(time) {
     const startTime = getRaceStartTime();
     const target = startTime === null ? 0 : progressAt(ghostTimeline, time - startTime);
     if (!reset) ghostProgress = advanceProgress(ghostProgress, target, deltaSeconds);
-    updateCar(ghost, ghostProgress, tuning.ghostLateralOffset);
+    updateCar(ghost, circuit, ghostProgress, tuning.ghostLateralOffset);
   }
 
   updateChaseCamera(camera, car, reset ? Infinity : deltaSeconds);

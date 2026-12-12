@@ -12,7 +12,7 @@ def room():
 def put_on_track(room, *players):
     for player in players:
         assert room.join(player)
-    assert room.start(0)
+    assert room.start(0, 42)
     room.tick(3_000)
 
 
@@ -27,17 +27,18 @@ def test_room_capacity_and_disconnect(room):
 
 
 def test_solo_start_countdown_and_key_gating(room):
-    assert not room.start(0)
+    assert not room.start(0, 42)
     player = Player("a", "A")
     assert room.join(player)
     room.handle_key("a", "c", 50)
     assert player.engine is None
 
-    assert room.start(100)
+    assert room.start(100, 42)
     assert room.status == "countdown"
     assert room.passage == Passage("cat", "cat")
     assert room.remaining_countdown_ms(100) == 3_000
-    assert not room.start(200)
+    assert not room.start(200, 43)
+    assert room.track_seed == 42
     assert not room.join(Player("late", "Late"))
     room.tick(3_099)
     room.handle_key("a", "c", 3_099)
@@ -48,7 +49,7 @@ def test_solo_start_countdown_and_key_gating(room):
     room.tick(3_100)
     assert room.status == "racing"
     assert room.remaining_countdown_ms(3_100) == 0
-    assert not room.start(3_100)
+    assert not room.start(3_100, 43)
 
 
 def test_key_validation_and_snapshot_use_server_time(room):
@@ -87,7 +88,7 @@ def test_finishes_when_everyone_finishes_and_restarts(room):
     assert [row["finishTime"] for row in room.results(3_204)] == [102, 202]
 
     old_budget = first.key_budget
-    assert room.start(3_300)
+    assert room.start(3_300, 43)
     assert room.status == "countdown"
     assert room.finished_at_ms is None
     assert first.key_budget is not old_budget
@@ -159,7 +160,7 @@ def test_over_budget_keys_leave_engine_untouched_and_do_not_affect_other_players
     assert winner["id"] == peer.id and winner["finishTime"] is not None
     assert limited["id"] == fast.id and limited["finishTime"] is None and limited["rateLimited"]
 
-    assert room.start(4_100)
+    assert room.start(4_100, 43)
     room.tick(7_100)
     assert room.handle_key(fast.id, "a", 7_100) is None
     assert fast.engine.cursor == 1 and not room.snapshot(7_100)[0]["rateLimited"]

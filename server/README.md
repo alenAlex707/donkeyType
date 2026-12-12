@@ -35,13 +35,15 @@ The server sends the following messages.
 | Type | JSON fields |
 | --- | --- |
 | `welcome` | `{ type, playerId }` |
-| `roomState` | `{ type, status, players: [{ id, name }], passage, countdownMs }` |
+| `roomState` | `{ type, status, players: [{ id, name }], passage, trackSeed, countdownMs }` |
 | `snapshot` | `{ type, t, players: [{ id, name, progress, finished, rateLimited, netWpm, accuracy }] }` |
 | `rateLimited` | `{ type, progress }`, sent once to the affected player with their last accepted progress. |
 | `finished` | `{ type, results: [{ id, name, progress, finished, rateLimited, netWpm, accuracy, finishTime }] }` |
 
 `status` is `lobby`, `countdown`, `racing`, or `finished`. `passage` is `null`
 or `{ id, text }`, and `countdownMs` is the remaining countdown in milliseconds.
+`trackSeed` is `null` in the lobby and a shared unsigned 32-bit integer for the
+round. A rematch gets a new seed, which changes the layout in both browsers.
 During the race, snapshots arrive about every 50 ms. `t` is the server's elapsed
 race time in milliseconds. The race ends when everyone finishes or is rate
 limited, or after 120 seconds. Results are in finish order, with unfinished and
