@@ -36,23 +36,23 @@ The server sends the following messages.
 | --- | --- |
 | `welcome` | `{ type, playerId }` |
 | `roomState` | `{ type, status, players: [{ id, name }], passage, countdownMs }` |
-| `snapshot` | `{ type, t, players: [{ id, name, progress, finished, netWpm, accuracy }] }` |
-| `finished` | `{ type, results: [{ id, name, progress, finished, netWpm, accuracy, finishTime }] }` |
+| `snapshot` | `{ type, t, players: [{ id, name, progress, finished, rateLimited, netWpm, accuracy }] }` |
+| `rateLimited` | `{ type, progress }`, sent once to the affected player with their last accepted progress. |
+| `finished` | `{ type, results: [{ id, name, progress, finished, rateLimited, netWpm, accuracy, finishTime }] }` |
 
 `status` is `lobby`, `countdown`, `racing`, or `finished`. `passage` is `null`
 or `{ id, text }`, and `countdownMs` is the remaining countdown in milliseconds.
 During the race, snapshots arrive about every 50 ms. `t` is the server's elapsed
-race time in milliseconds. The race ends when everyone finishes or after 120
-seconds. Results are in finish order, with unfinished players last.
+race time in milliseconds. The race ends when everyone finishes or is rate
+limited, or after 120 seconds. Results are in finish order, with unfinished and
+rate-limited attempts after ranked finishes.
 `finishTime` is milliseconds since the race began, or `null` for an unfinished player.
 
 ## Keystroke rate limit
 
 Each player starts a race with a budget of 16 keystrokes. The server refills it
 at 25 keystrokes per second up to that cap. Printable characters and `Backspace`
-each spend one token. Over-budget inputs are ignored before reaching the engine.
-The server uses its own timestamps, and a rematch starts with fresh budgets.
-
-The WebSocket protocol does not acknowledge individual keys. If a key is
-throttled, the local prediction can differ from server standings for the rest
-of that race.
+each spend one token. The first over-budget input ends that player's attempt.
+The server freezes their progress and stats for the round and sends the
+`rateLimited` notice. The player remains in the room and can race again with
+a fresh budget. The server uses its own timestamps throughout.

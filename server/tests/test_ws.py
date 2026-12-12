@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import main
+from keystroke_limit import BURST_CAPACITY, KEYSTROKES_PER_SECOND
 from room import Passage
 
 
@@ -76,7 +77,7 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             ))
             assert snapshot["players"][0] == {
                 "id": first_id, "name": "Ada", "progress": 1 / len(text),
-                "finished": False, "netWpm": 0, "accuracy": 1,
+                "finished": False, "rateLimited": False, "netWpm": 0, "accuracy": 1,
             }
 
             clock[0] = 14_000
@@ -95,6 +96,38 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             assert result == receive_until(second, lambda message: message["type"] == "finished")
             assert [row["id"] for row in result["results"]] == [first_id, second_id]
             assert [row["finishTime"] for row in result["results"]] == [1_000, 2_000]
+
+            text = "a" * (BURST_CAPACITY + 1)
+            monkeypatch.setattr(main, "PASSAGES", (Passage("test-limit", text),))
+            first.send_json({"type": "start"})
+            receive_until(first, state_with("countdown"))
+            receive_until(second, state_with("countdown"))
+            clock[0] += 3_000
+            receive_until(first, state_with("racing"))
+            receive_until(second, state_with("racing"))
+
+            for key in text:
+                first.send_json({"type": "key", "key": key})
+            notice = receive_until(first, lambda message: message["type"] == "rateLimited")
+            progress = BURST_CAPACITY / len(text)
+            assert notice == {"type": "rateLimited", "progress": progress}
+            peer_update = receive_until(second, lambda message: message["type"] == "rateLimited" or (
+                message["type"] == "snapshot" and message["players"][0]["rateLimited"]
+            ))
+            assert peer_update["type"] == "snapshot"
+
+            for key in text[:-1]:
+                second.send_json({"type": "key", "key": key})
+            receive_until(second, lambda message: (
+                message["type"] == "snapshot" and message["players"][1]["progress"] == progress
+            ))
+            clock[0] += 1_000 / KEYSTROKES_PER_SECOND
+            second.send_json({"type": "key", "key": text[-1]})
+            result = receive_until(first, lambda message: message["type"] == "finished")
+            assert result == receive_until(second, lambda message: message["type"] == "finished")
+            winner, limited = result["results"]
+            assert winner["id"] == second_id and winner["finished"]
+            assert limited["id"] == first_id and limited["rateLimited"] and limited["finishTime"] is None
 
             # Let the endpoint handle the close before TestClient cancels its task.
             second.close()

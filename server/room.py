@@ -24,6 +24,7 @@ class Player:
     name: str
     engine: Engine | None = None
     key_budget: KeystrokeBudget | None = field(default=None, init=False)
+    rate_limited_at_ms: float | None = field(default=None, init=False)
 
     @property
     def finished(self) -> bool:
@@ -62,6 +63,7 @@ class Room:
         for player in self.players.values():
             player.engine = Engine(self.passage.text)
             player.key_budget = KeystrokeBudget(self.race_start_ms)
+            player.rate_limited_at_ms = None
         self.status = "countdown"
         return True
 
@@ -81,38 +83,48 @@ class Room:
         deadline = self.race_start_ms + RACE_LIMIT_MS
         if now_ms >= deadline:
             self.finished_at_ms = deadline
-        elif self.players and all(player.finished for player in self.players.values()):
+        elif self.players and all(
+            player.finished or player.rate_limited_at_ms is not None for player in self.players.values()
+        ):
             self.finished_at_ms = now_ms
 
         if self.finished_at_ms is not None:
             self.status = "finished"
 
-    def handle_key(self, player_id: str, key: object, now_ms: float) -> None:
+    def handle_key(self, player_id: str, key: object, now_ms: float) -> float | None:
         if self.status != "racing" or self.race_start_ms is None:
-            return
+            return None
         # Enforce the cutoff even between transport ticks.
         if not self.race_start_ms <= now_ms < self.race_start_ms + RACE_LIMIT_MS:
-            return
+            return None
         player = self.players.get(player_id)
         if player is None or player.engine is None or player.finished or player.key_budget is None:
-            return
+            return None
+        if player.rate_limited_at_ms is not None:
+            return None
         if not isinstance(key, str) or not is_typing_key(key):
-            return
+            return None
         # Limit input before it can affect authoritative progress or finish time.
         if player.key_budget.allow(now_ms):
             handle_key(player.engine, key, now_ms)
+            return None
+        player.rate_limited_at_ms = now_ms
+        return get_progress(player.engine)
 
     def snapshot(self, now_ms: float) -> list[dict]:
         stats_time = self.finished_at_ms if self.finished_at_ms is not None else now_ms
         scores = []
         for player in self.players.values():
             state = player.engine
+            rate_limited_at = player.rate_limited_at_ms
+            player_stats_time = rate_limited_at if rate_limited_at is not None else stats_time
             scores.append({
                 "id": player.id,
                 "name": player.name,
                 "progress": get_progress(state) if state is not None else 0.0,
                 "finished": player.finished,
-                "netWpm": get_net_wpm(state, stats_time) if state is not None else 0.0,
+                "rateLimited": rate_limited_at is not None,
+                "netWpm": get_net_wpm(state, player_stats_time) if state is not None else 0.0,
                 "accuracy": get_accuracy(state) if state is not None else 1.0,
             })
         return scores

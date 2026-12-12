@@ -145,7 +145,9 @@ async def race_socket(socket: WebSocket, room_code: str) -> None:
                 async with live.lock:
                     timestamp = now_ms()
                     if kind == "key":
-                        live.room.handle_key(player_id, message.get("key"), timestamp)
+                        limited_progress = live.room.handle_key(player_id, message.get("key"), timestamp)
+                        if limited_progress is not None:
+                            await socket.send_json({"type": "rateLimited", "progress": limited_progress})
                     elif live.room.start(timestamp):
                         await broadcast(live, room_state(live.room, timestamp))
     except WebSocketDisconnect:

@@ -63,7 +63,8 @@ def test_key_validation_and_snapshot_use_server_time(room):
     room.handle_key("a", "x", 3_450)
     assert player.engine.log == [{"key": "c", "timestamp": 3_200}, {"key": "x", "timestamp": 3_450}]
     assert room.snapshot(63_200) == [{
-        "id": "a", "name": "A", "progress": 1 / 3, "finished": False, "netWpm": 0.2, "accuracy": 0.5,
+        "id": "a", "name": "A", "progress": 1 / 3, "finished": False,
+        "rateLimited": False, "netWpm": 0.2, "accuracy": 0.5,
     }]
 
 
@@ -128,24 +129,40 @@ def test_over_budget_keys_leave_engine_untouched_and_do_not_affect_other_players
     peer = Player("b", "B")
     put_on_track(room, fast, peer)
 
-    for _ in range(BURST_CAPACITY + 2):
-        room.handle_key(fast.id, "a", 3_000)
-    room.handle_key(fast.id, "Backspace", 3_000)
+    for _ in range(BURST_CAPACITY):
+        assert room.handle_key(fast.id, "a", 3_000) is None
+    assert room.handle_key(fast.id, "a", 3_001) == BURST_CAPACITY / len(text)
+    assert room.handle_key(fast.id, "Backspace", 3_001) is None
     room.handle_key(peer.id, "a", 3_000)
 
     assert fast.engine.cursor == len(fast.engine.log) == BURST_CAPACITY
     assert fast.engine.total_keystrokes == BURST_CAPACITY
     assert not fast.finished
     assert peer.engine.cursor == 1
-    assert room.snapshot(3_000)[0]["progress"] == BURST_CAPACITY / len(text)
+    stopped = room.snapshot(3_001)[0]
+    assert stopped["rateLimited"] and stopped["progress"] == BURST_CAPACITY / len(text)
 
     next_token_ms = 3_000 + 1_000 / KEYSTROKES_PER_SECOND
     room.handle_key(fast.id, "Backspace", next_token_ms)
     room.handle_key(fast.id, "a", next_token_ms)
 
-    assert fast.engine.cursor == BURST_CAPACITY - 1
-    assert fast.engine.log[-1] == {"key": "Backspace", "timestamp": next_token_ms}
-    assert fast.engine.total_keystrokes == BURST_CAPACITY
+    assert fast.engine.cursor == BURST_CAPACITY
+    assert room.snapshot(next_token_ms)[0] == stopped
+    room.tick(next_token_ms)
+    assert room.status == "racing"
+
+    for index in range(1, len(text)):
+        room.handle_key(peer.id, "a", 3_000 + index * 50)
+    room.tick(4_000)
+    assert room.status == "finished"
+    winner, limited = room.results(4_000)
+    assert winner["id"] == peer.id and winner["finishTime"] is not None
+    assert limited["id"] == fast.id and limited["finishTime"] is None and limited["rateLimited"]
+
+    assert room.start(4_100)
+    room.tick(7_100)
+    assert room.handle_key(fast.id, "a", 7_100) is None
+    assert fast.engine.cursor == 1 and not room.snapshot(7_100)[0]["rateLimited"]
 
 
 def test_invalid_keys_do_not_spend_the_typing_budget(room):
