@@ -16,6 +16,11 @@ function addBox(group, material, width, height, length, x, y, z) {
   return mesh;
 }
 
+function gridProgress(circuit, distance) {
+  // Keep the start structures on the straight when a layout turns early.
+  return Math.min(distance, circuit.curves[0].getLength() * 0.78) / circuit.getLength();
+}
+
 export function createBarriers(circuit) {
   const count = 128;
   const height = 0.57;
@@ -45,7 +50,7 @@ export function createStartingGrid(circuit) {
     }
   }
 
-  const gantry = atTrack(circuit, 0.071);
+  const gantry = atTrack(circuit, gridProgress(circuit, 15));
   const structure = new THREE.MeshStandardMaterial({ color: 0x333f4b, metalness: 0.28, roughness: 0.49 });
   const lamp = new THREE.MeshStandardMaterial({ color: 0x303741, emissive: 0x111923 });
   const trackEdge = roadWidth / 2 + 0.7;
@@ -80,7 +85,7 @@ export function setGridSignal(track, status) {
 }
 
 export function createGrandstand(circuit) {
-  const stand = atTrack(circuit, 0.066, roadWidth / 2 + 6.9);
+  const stand = atTrack(circuit, gridProgress(circuit, 14), roadWidth / 2 + 6.9);
   const metal = new THREE.MeshStandardMaterial({ color: 0x536373, metalness: 0.32 });
   const foundation = new THREE.MeshStandardMaterial({ color: 0x788894 });
   const seats = [0x24364b, 0x9f302b, 0xdbd8cc].map((color) => new THREE.MeshStandardMaterial({ color }));

@@ -5,9 +5,28 @@ import { setGridSignal } from './circuitDetails.js';
 import { createTrack, disposeMeshes } from './track.js';
 
 test('the same race seed recreates the same track, and different seeds change its shape', () => {
-  const layout = (seed) => generateCircuit(seed).points.map((point) => point.toArray());
+  const layout = (seed) => generateCircuit(seed).getSpacedPoints(96).map((point) => point.toArray());
   assert.deepEqual(layout(73), layout(73));
   assert.equal(new Set(Array.from({ length: 20 }, (_, seed) => JSON.stringify(layout(seed)))).size, 20);
+});
+
+test('each layout has real straights and changes of direction that an oval cannot pass', () => {
+  for (const seed of [0, 1, 2]) {
+    const circuit = generateCircuit(seed);
+    const points = circuit.getSpacedPoints(128).slice(0, -1);
+    let left = 0;
+    let right = 0;
+    for (let i = 0; i < points.length; i++) {
+      const next = points[(i + 1) % points.length];
+      const approach = next.clone().sub(points[i]);
+      const departure = points[(i + 2) % points.length].clone().sub(next);
+      const turn = Math.atan2(approach.clone().cross(departure).y, approach.dot(departure));
+      if (turn < 0) left -= turn;
+      else right += turn;
+    }
+    assert(left > 1 && right > 1, `seed ${seed} must include bends in both directions`);
+    assert(circuit.curves[0].getLength() + circuit.curves.at(-1).getLength() > 20);
+  }
 });
 
 test('a generated circuit can be built, lit, and released', () => {

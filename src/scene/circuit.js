@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 
 export const roadWidth = 8.8;
-export const lapLength = 146;
-const qualitySamples = 192;
+export const lapLength = 232;
+const qualitySamples = 256;
+
+// Original layouts with a fast chicane, alternating Esses, or a hairpin-led straight.
+const layouts = [
+  [[57, 28], [72, 13], [66, -7], [78, -27], [65, -43], [31, -45], [3, -37],
+    [-17, -18], [-35, -22], [-56, -37], [-76, -18], [-75, 9], [-58, 28]],
+  [[58, 29], [76, 10], [66, -14], [42, -17], [30, 1], [6, -2],
+    [-9, -23], [-37, -30], [-65, -20], [-75, 3], [-63, 22], [-52, 29]],
+  [[30, 76], [49, 54], [55, 16], [47, -17], [25, -32], [-27, -32],
+    [-51, -21], [-48, 3], [-23, 6], [13, 5], [13, 37], [-32, 37], [-48, 52], [-40, 76]],
+];
 
 function seededRandom(seed) {
   let state = seed >>> 0;
@@ -14,32 +24,46 @@ function seededRandom(seed) {
   };
 }
 
-function makeCurve(random, variation) {
-  const width = 24 + random() * 9;
-  const depth = 17 + random() * 6;
-  const sweep = random() * Math.PI * 2;
-  const kink = random() * Math.PI * 2;
-  const count = 12;
-  const points = Array.from({ length: count }, (_, index) => {
-    // Preserve a straight approach to the grid while varying the rest of the lap.
-    const onGrid = index < 2;
-    const turn = Math.PI * (0.5 + (1 - 2 * index) / count);
-    const angle = turn + (onGrid ? 0 : (random() - 0.5) * 0.13 * variation);
-    const waveAngle = onGrid ? Math.PI / 2 : angle;
-    // Broad lobes create sweepers and infield bends without jagged consecutive corners.
-    const bulge = 0.21 * Math.cos(waveAngle * 2 + sweep) + 0.105 * Math.cos(waveAngle * 3 + kink);
-    const jitter = onGrid ? 0 : (random() - 0.5) * 0.12;
-    const radius = 1 + (bulge + jitter) * variation;
-    return new THREE.Vector3(Math.cos(angle) * width * radius, 0, Math.sin(angle) * depth * radius);
-  });
+function roundCorner(previous, point, next) {
+  const approach = point.clone().sub(previous);
+  const departure = next.clone().sub(point);
+  const turn = approach.angleTo(departure);
+  const halfTurn = Math.tan(turn / 2);
+  if (halfTurn < 1e-6) return Array.from({ length: 4 }, () => point.clone());
+  const setback = Math.min(approach.length() * 0.46, departure.length() * 0.46, 22 * halfTurn);
+  approach.normalize();
+  departure.normalize();
 
-  const circuit = new THREE.CatmullRomCurve3(points, true);
-  circuit.arcLengthDivisions = 1200;
-  // Equal lap lengths keep scene speed comparable at the same typing rate.
-  const scale = lapLength / circuit.getLength();
-  for (const point of points) point.multiplyScalar(scale);
-  circuit.updateArcLengths();
-  return circuit;
+  // A rounded corner shares the incoming and outgoing straight's tangent.
+  const entry = point.clone().addScaledVector(approach, -setback);
+  const exit = point.clone().addScaledVector(departure, setback);
+  const arm = (4 / 3) * (setback / halfTurn) * Math.tan(turn / 4);
+  return [entry, entry.clone().addScaledVector(approach, arm), exit.clone().addScaledVector(departure, -arm), exit];
+}
+
+function buildPath(corners, scale) {
+  const path = new THREE.CurvePath();
+  const grid = corners.at(-1)[3].clone().lerp(corners[0][0], 0.5).multiplyScalar(scale);
+  let last = grid;
+  for (const corner of corners) {
+    const [entry, a, b, exit] = corner.map((point) => point.clone().multiplyScalar(scale));
+    path.add(new THREE.LineCurve3(last, entry));
+    if (!entry.equals(exit)) path.add(new THREE.CubicBezierCurve3(entry, a, b, exit));
+    last = exit;
+  }
+  path.add(new THREE.LineCurve3(last, grid));
+  return path;
+}
+
+function makeCurve(layout, random, variation) {
+  const stretch = 1 + (random() - 0.5) * 0.24 * variation;
+  const points = layout.map(([x, z], i) => new THREE.Vector3(
+    x * stretch + (random() - 0.5) * 8 * variation,
+    0,
+    z + (i === 0 || i === layout.length - 1 ? 0 : (random() - 0.5) * 9 * variation),
+  ));
+  const corners = points.map((point, i) => roundCorner(points.at(i - 1), point, points[(i + 1) % points.length]));
+  return buildPath(corners, lapLength / buildPath(corners, 1).getLength());
 }
 
 export function hasTrackClearance(circuit) {
@@ -62,15 +86,16 @@ export function hasTrackClearance(circuit) {
 
 export function generateCircuit(seed) {
   const random = seededRandom(seed);
-  // Reduce variation on retries so even a run of rejected shapes yields a usable loop.
-  for (const variation of [1, 0.85, 0.75, 0.65, 0.5, 0.35]) {
-    const candidate = makeCurve(random, variation);
+  const layout = layouts[Math.floor(random() * layouts.length)];
+  // Retry with smaller changes to preserve the chosen corner sequence.
+  for (const variation of [1, 0.75, 0.5, 0.3, 0.15, 0.05]) {
+    const candidate = makeCurve(layout, random, variation);
     if (hasTrackClearance(candidate)) return candidate;
   }
-  const gentle = makeCurve(random, 0.13);
-  return hasTrackClearance(gentle) ? gentle : makeCurve(random, 0);
+  return makeCurve(layout, random, 0);
 }
 
 export function getTrackPoint(circuit, progress) {
-  return { position: circuit.getPointAt(progress), tangent: circuit.getTangentAt(progress) };
+  // CurvePath already samples by distance along its straight and curved segments.
+  return { position: circuit.getPoint(progress), tangent: circuit.getTangent(progress) };
 }
