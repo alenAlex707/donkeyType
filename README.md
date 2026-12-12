@@ -6,7 +6,7 @@ Donkeytype is a typing game where every correctly typed character moves an open-
 
 ![Solo race with the passage and circuit map above the track, and a translucent blue ghost car ahead of the player](docs/screenshots/solo-race.jpg)
 
-[How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Run locally](#run-locally) · [Tests](#tests)
+[How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Tests](#tests)
 
 ## How to play
 
@@ -93,45 +93,6 @@ uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
 
 One worker keeps room state in one process. Rooms are stored in memory and disappear when the service restarts. On the [free Render tier](https://render.com/docs/free), the first multiplayer join after a period of inactivity can take about a minute while the server wakes up. If the game shows **Disconnected**, give it a moment and use **Reload**. Solo play runs in the browser and is available independently.
 
-## Run locally
-
-### 1. Start the frontend
-
-Use Node.js 22.12 or later. From a terminal:
-
-```sh
-git clone https://github.com/alenAlex707/donkeyType.git
-cd donkeyType
-npm ci
-npm run dev
-```
-
-Open [localhost:5173](http://localhost:5173/). You can play solo now.
-
-### 2. Start the multiplayer server
-
-In a second terminal, from the repository root, run the commands for your system.
-
-**Windows PowerShell**
-
-```powershell
-Set-Location server
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000
-```
-
-**macOS or Linux**
-
-```sh
-cd server
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m uvicorn main:app --reload --port 8000
-```
-
-The frontend defaults to a WebSocket on port `8000` of the same hostname for local development. Create a room, then open its invite link in another browser window and use a different name to test multiplayer locally.
-
 ## Tests
 
 - Run `npm test` from the repo root for the typing engine, replay, smoothing, circuit generation, and multiplayer UI state.
@@ -139,18 +100,3 @@ The frontend defaults to a WebSocket on port `8000` of the same hostname for loc
 - Run `npm run build` from the repo root to produce the deployable site.
 
 Both typing engines run against the same [shared test vectors](shared/engine-vectors.json) to check that the browser and server agree on how keystrokes affect progress and stats.
-
-## Repository map
-
-```text
-src/
-  engine/           Typing rules, passages, and ghost replay
-  net/              WebSocket client and opponent interpolation
-  scene/            Three.js cars, circuits, camera, and effects
-  storage/          Browser storage for solo bests
-  ui/               Typing dashboard and multiplayer screens
-  main.js           Game loop and module wiring
-server/             FastAPI app, room logic, and server tests
-shared/             Test vectors for the JavaScript and Python engines
-docs/screenshots/   Gameplay captures used in this README
-```
