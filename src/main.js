@@ -63,6 +63,7 @@ function mountMultiplayer(roomCode) {
   const roster = new Map();
   let localId;
   let localFinished = false;
+  let rateLimitedProgress = null;
   let status;
   let passageId;
   let clockSync = createClockSync();
@@ -122,7 +123,9 @@ function mountMultiplayer(roomCode) {
         scene.add(opponent);
       }
       const tag = attachNameTag(opponent ?? car, opponent ? name : `${name} (you)`);
-      roster.set(id, { name, lane, car: opponent, tag, track: createOpponentTrack(), progress: 0, finished: false });
+      roster.set(id, {
+        name, lane, car: opponent, tag, track: createOpponentTrack(), progress: 0, finished: false, rateLimited: false,
+      });
     }
   }
 
@@ -132,6 +135,8 @@ function mountMultiplayer(roomCode) {
     if (passage && (passage.id !== passageId || (nextStatus === 'countdown' && status !== 'countdown'))) {
       passageId = passage.id;
       localFinished = false;
+      rateLimitedProgress = null;
+      raceView.setRateLimited(false);
       view.setPassage(passage.text);
       resetPending = true;
       clockSync = createClockSync();
@@ -140,30 +145,40 @@ function mountMultiplayer(roomCode) {
         entry.track = createOpponentTrack();
         entry.progress = 0;
         entry.finished = false;
+        entry.rateLimited = false;
       }
     }
 
     status = nextStatus;
-    view.setInputLocked(status !== 'racing' || localFinished);
+    const localDone = localFinished || rateLimitedProgress !== null;
+    view.setInputLocked(status !== 'racing' || localDone);
     // The results table needs the separate, authoritative finished message.
     if (status === 'finished') return;
     if (status === 'lobby') raceView.showPlayers(players);
     else raceView.showStandings(roster.values());
-    raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), receivedAt, countdownMs);
+    raceView.showScreen(getScreen({ mode: 'multi', status, localFinished: localDone }), receivedAt, countdownMs);
   }
 
   function onSnapshot({ t, players }) {
     if (status !== 'racing' || t <= latestSnapshotTime) return;
     latestSnapshotTime = t;
     updateClockSync(clockSync, performance.now(), t);
-    for (const { id, progress, finished } of players) {
+    for (const { id, progress, finished, rateLimited } of players) {
       const entry = roster.get(id);
       if (!entry) continue;
       entry.progress = progress;
       entry.finished = finished;
+      entry.rateLimited = rateLimited;
       if (entry.car) pushSnapshot(entry.track, t, progress);
     }
     raceView.showStandings(roster.values());
+  }
+
+  function onRateLimited({ progress }) {
+    rateLimitedProgress = progress;
+    view.setInputLocked(true);
+    raceView.setRateLimited(true);
+    raceView.showScreen(getScreen({ mode: 'multi', status, localFinished: true }), performance.now());
   }
 
   function onFinished({ results }) {
@@ -188,6 +203,7 @@ function mountMultiplayer(roomCode) {
         onWelcome: ({ playerId }) => { localId = playerId; },
         onRoomState,
         onSnapshot,
+        onRateLimited,
         onFinished,
         onClose: ({ reason }) => {
           if (leaving) return;
@@ -203,6 +219,9 @@ function mountMultiplayer(roomCode) {
   }
 
   return {
+    get rateLimitedProgress() {
+      return rateLimitedProgress;
+    },
     get localOffset() {
       return lanes[roster.get(localId)?.lane] ?? 0;
     },
@@ -226,7 +245,7 @@ function frame(time) {
   const deltaSeconds = (time - (previousTime ?? time)) / 1000;
   previousTime = time;
 
-  const targetProgress = getCurrentProgress();
+  const targetProgress = multiplayer?.rateLimitedProgress ?? getCurrentProgress();
   const reset = resetPending;
   resetPending = false;
 

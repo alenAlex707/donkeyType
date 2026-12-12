@@ -50,13 +50,13 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
   const waiting = document.createElement('p');
   waiting.className = 'race-status';
   waiting.setAttribute('role', 'status');
-  waiting.textContent = 'Finished! Waiting for others...';
   waiting.hidden = true;
   const standings = document.createElement('ol');
   standings.className = 'race-standings';
   standings.setAttribute('aria-label', 'Standings');
   panel.prepend(waiting);
   panel.append(standings);
+  setRateLimited(false);
 
   for (const code of overlay.querySelectorAll('.room-code')) code.textContent = roomCode;
   reload.addEventListener('click', () => location.reload());
@@ -137,18 +137,25 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     setList(lobbyPlayers, players.map(({ name }) => name));
   }
 
+  function setRateLimited(limited) {
+    panel.classList.toggle('rate-limited', limited);
+    waiting.textContent = limited
+      ? 'Rate limited. Too many keystrokes arrived at once. You can race again next round.'
+      : 'Finished! Waiting for others...';
+  }
+
   function showStandings(players) {
     const ordered = [...players].sort((a, b) => b.progress - a.progress);
-    setList(standings, ordered.map(({ name, progress, finished }) => (
-      `${name} · ${Math.round(progress * 100)}%${finished ? ' ✓' : ''}`
+    setList(standings, ordered.map(({ name, progress, finished, rateLimited }) => (
+      `${name} · ${rateLimited ? 'Rate limited' : `${Math.round(progress * 100)}%${finished ? ' ✓' : ''}`}`
     )));
   }
 
   function showResults(results, localId) {
-    resultRows.replaceChildren(...results.map(({ id, name, finishTime, netWpm, accuracy }, index) => {
+    resultRows.replaceChildren(...results.map(({ id, name, finishTime, netWpm, accuracy, rateLimited }, index) => {
       const row = document.createElement('tr');
       if (id === localId) row.className = 'local-result';
-      const time = finishTime === null ? 'DNF' : `${(finishTime / 1000).toFixed(2)} s`;
+      const time = rateLimited ? 'Rate limited' : finishTime === null ? 'DNF' : `${(finishTime / 1000).toFixed(2)} s`;
       const rank = finishTime === null ? '—' : String(index + 1);
       for (const value of [rank, name, time, Math.round(netWpm), `${Math.round(accuracy * 100)}%`]) {
         row.insertCell().textContent = value;
@@ -157,7 +164,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     }));
   }
 
-  return { showConnection, showScreen, updateClock, showPlayers, showStandings, showResults };
+  return { showConnection, showScreen, updateClock, showPlayers, showStandings, showResults, setRateLimited };
 }
 
 function setList(list, rows) {

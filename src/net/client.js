@@ -4,8 +4,13 @@ function isPlayer(player) {
   return typeof player?.id === 'string' && typeof player.name === 'string';
 }
 
+function isProgress(progress) {
+  return Number.isFinite(progress) && progress >= 0 && progress <= 1;
+}
+
 function isScore(player) {
-  return isPlayer(player) && Number.isFinite(player.progress) && player.progress >= 0 && player.progress <= 1 &&
+  return isPlayer(player) && isProgress(player.progress) &&
+    (player.rateLimited === undefined || typeof player.rateLimited === 'boolean') &&
     typeof player.finished === 'boolean' && Number.isFinite(player.netWpm) && player.netWpm >= 0 &&
     Number.isFinite(player.accuracy) && player.accuracy >= 0 && player.accuracy <= 1;
 }
@@ -32,6 +37,7 @@ export function connect(url, handlers) {
     ['snapshot', [handlers.onSnapshot, ({ t, players }) => (
       Number.isFinite(t) && t >= 0 && Array.isArray(players) && players.every(isScore)
     )]],
+    ['rateLimited', [handlers.onRateLimited, ({ progress }) => isProgress(progress)]],
     ['finished', [handlers.onFinished, ({ results }) => Array.isArray(results) && results.every((result) => (
       isScore(result) && (result.finishTime === null || Number.isFinite(result.finishTime))
     ))]],

@@ -100,3 +100,5 @@
 .results-panel td:nth-child(2) { white-space: normal; overflow-wrap: anywhere; }
 .results-panel thead { border-bottom: 1px solid #53606b; }
 .results-panel .local-result { background: #30404e; color: #ffd38c; }
+
+.typing-view.rate-limited :is(.typing-passage, .typing-stats) { display: none; }
