@@ -4,13 +4,13 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 **[Play Donkeytype](https://donkeytype-fawn.vercel.app/)**
 
-![Rally car sliding through a gravel corner at dusk above a black and amber dashboard showing the passage, typing stats, and speed](docs/screenshots/solo-race.jpg)
+![Rally car sliding through a gravel corner at dusk with the passage running along the bottom in large white lettering, above the typing stats and speed](docs/screenshots/solo-race.jpg)
 
 [How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Tests](#tests)
 
 ## How to play
 
-Type the passage shown on the dashboard at the bottom of the screen. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
+Type the line at the bottom of the screen. It slides under a fixed red caret as you go, and the word you are typing grows until you finish it. The numbers below it show net words per minute, accuracy, stage progress, and your speed. Stage tape unrolls along the bottom edge as you near the finish, and the line under **Nitro** fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
 
 ### Solo and ghost runs
 
@@ -44,7 +44,7 @@ Six seconds of typing without a mistake fires nitro. It lasts until you make a t
 
 ### From a keystroke to a moving car
 
-The [typing engine](src/engine/typingEngine.js) takes a key and a timestamp and returns the next typing state. That state tracks correct characters, mistakes, timing, and a keystroke log. The [typing view](src/ui/typingView.js) reads it to update the passage and dashboard. [The game loop](src/main.js) reads two numbers from the typing side, progress and nitro, each from `0` to `1`. It passes them to the 3D scene. Progress places the car, and nitro only drives effects.
+The [typing engine](src/engine/typingEngine.js) takes a key and a timestamp and returns the next typing state. That state tracks correct characters, mistakes, timing, and a keystroke log. The [typing view](src/ui/typingView.js) reads it to update the passage and stats. [The game loop](src/main.js) reads two numbers from the typing side, progress and nitro, each from `0` to `1`. It passes them to the 3D scene. Progress places the car, and nitro only drives effects.
 
 For example, typing 42 correct characters in a 140-character passage puts the car 30% through the stage. Deleting a correct character lowers that progress. The renderer eases the car toward the new position, so movement stays smooth between keystrokes.
 
@@ -76,13 +76,13 @@ The [server README](server/README.md) documents the exact message fields, room l
 | Technology or service | Role |
 | --- | --- |
 | [GitHub](https://github.com/alenAlex707/donkeyType) | Hosts the source repository used for deployment. |
-| Vanilla JavaScript, HTML, and CSS | Run the browser typing engine, input handling, menus, and race dashboard. |
+| Vanilla JavaScript, HTML, and CSS | Run the browser typing engine, input handling, menus, and race display. |
 | [Vite](https://vite.dev/) and [npm](https://docs.npmjs.com/) | Install the frontend dependencies, run the development server, and build the static site into `dist/`. |
 | [Three.js](https://threejs.org/) and WebGL | Render the stages, cars, lighting, and chase camera in the browser. |
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
-| [Google Fonts](https://fonts.google.com/) | Serves Chakra Petch for the interface and IBM Plex Mono for the passage. System fonts take over if it is unreachable. |
+| [Google Fonts](https://fonts.google.com/) | Serves Overpass, a typeface based on road signs. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves your name, solo personal bests, and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 

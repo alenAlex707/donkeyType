@@ -1,71 +1,73 @@
 .race-hud {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: space-between;
+  grid-area: 1 / 1;
+  place-self: end;
+  display: flex;
   align-items: baseline;
-  padding: 1rem 1.2rem 0.6rem;
-  border-radius: var(--radius);
-  background: var(--panel);
+  gap: 1.1rem;
+  /* Clears the tape, so the speed shares a baseline with the typing stats. */
+  margin: 0 var(--gutter) 1.05rem 0;
+  font-size: 1.25rem;
   pointer-events: none;
 }
 
 .race-hud p { margin: 0; }
-.shift-lights { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
-.shift-lights i { height: 1.1rem; border-radius: 2px; background: var(--surface); }
-.shift-lights .lit { background: var(--accent); }
-.race-hud.active .lit { background: var(--nitro); box-shadow: 0 0 0.8rem rgb(75 224 138 / 50%); }
-.speed { color: var(--muted); font-weight: 600; }
-.speed strong { font: var(--heavy) 4.9rem/1 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
-.nitro-label { color: var(--muted); font-weight: 600; }
-.race-hud.active .nitro-label { color: var(--nitro); }
+/* A fixed width stops the units shuffling as digits come and go. */
+.speed strong { display: inline-block; min-width: 3.2ch; text-align: right; font-weight: 900; font-size: 2.6rem; line-height: 1; }
+.nitro-label { position: relative; padding-bottom: 0.35rem; }
+.nitro-label i { position: absolute; inset: auto 0 0; height: 4px; background: rgb(255 255 255 / 30%); }
+.nitro-label i::before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: var(--text);
+  transform: scaleX(var(--charge, 0));
+  transform-origin: left;
+}
+
+.race-hud.active .nitro-label { font-weight: 900; }
+.race-hud.active .nitro-label i::before { background: var(--accent); }
 
 .solo-results {
   position: fixed;
-  /* Sitting to the side leaves the car and the confetti in view. */
-  left: max(var(--gutter), (100vw - 86rem) / 2);
-  bottom: calc(var(--dash) + var(--edge) + 0.5rem);
-  width: min(23rem, calc(100% - 2 * var(--gutter)));
-  padding: 1.2rem 1.4rem 1.3rem;
-  border-radius: var(--radius);
-  background: var(--panel);
-  animation: results-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  left: var(--gutter);
+  bottom: clamp(1.5rem, 8vh, 4.5rem);
+  width: min(38rem, calc(100% - 2 * var(--gutter)));
+  font-size: 1.5rem;
+  animation: results-in 320ms ease-out;
 }
 
-.solo-results h2 { margin: 0; font: var(--heavy) 2.1rem/1.05 var(--display); }
-.solo-results.best h2 { color: var(--accent); }
-.solo-results p { margin: 0.4rem 0 0; color: var(--muted); text-wrap: balance; }
-/* Rows read like the time card a co-driver hands over at the end of a stage. */
-.solo-results dl { margin: 0.8rem 0; border-top: 1px solid var(--line); }
-.solo-results dl div { display: flex; justify-content: space-between; align-items: baseline; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
-.solo-results dt { color: var(--muted); }
-.solo-results dd { margin: 0; font: var(--strong) 1.6rem/1.25 var(--display); }
-.solo-results .misses { color: var(--text); }
-.solo-results .misses b { color: var(--accent); font-family: var(--mono); }
-.solo-results .race-actions { margin-top: 1rem; }
-.solo-results .race-actions button { flex: 1; padding-inline: 0.5rem; }
-.solo-results kbd { margin-left: 0.3rem; background: rgb(255 255 255 / 14%); color: inherit; }
-.solo-results .primary kbd { background: rgb(17 17 16 / 16%); }
+/* Shading only the left keeps the car and the confetti in view. */
+.solo-results::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--side-shade);
+  pointer-events: none;
+}
+
+.solo-results h2 { margin: 0 0 0.12em; font: 900 clamp(5rem, 14vw, 13rem)/0.95 var(--ui); letter-spacing: -0.04em; white-space: nowrap; }
+.solo-results h2 small { font-size: 0.32em; letter-spacing: 0; }
+.solo-results p { margin: 0 0 0.35rem; text-wrap: balance; }
+.solo-results b { font-weight: 900; }
+.solo-results .race-actions { margin-top: 1.4rem; }
+/* The finished line and its stats would only repeat what the results say. */
+body:has(.solo-results:not([hidden])) .dashboard :is(.race-hud, .typing-stats, .typing-line) { display: none; }
 
 @keyframes results-in {
-  from { opacity: 0; transform: translateY(1.2rem); }
+  from { opacity: 0; }
 }
 
-@media (max-width: 960px), (max-height: 620px) {
-  .race-hud { padding: 0.7rem 0.8rem 0.4rem; }
-  .shift-lights { gap: 3px; }
-  .shift-lights i { height: 0.7rem; }
-  .speed strong { font-size: 2.9rem; }
-  .solo-results { padding: 0.9rem 1.1rem 1rem; }
-  .solo-results h2 { font-size: 1.6rem; }
-  .solo-results dl { margin: 0.5rem 0; }
-  .solo-results dd { font-size: 1.2rem; }
+@media (max-width: 1100px), (max-height: 620px) {
+  .race-hud { font-size: 1rem; gap: 0.8rem; }
+  .speed strong { font-size: 2rem; }
+  .solo-results { font-size: 1.15rem; }
+  .solo-results h2 { font-size: clamp(4.5rem, 12vw, 7rem); }
+  .solo-results .race-actions { margin-top: 0.8rem; }
 }
 
 @media (max-width: 700px) {
-  .race-hud { justify-self: end; width: 11rem; }
-  .solo-results { bottom: var(--edge); }
-  /* The card repeats the passage panel's numbers, and narrow windows can't fit both. */
-  body:has(.solo-results:not([hidden])) .dashboard :is(.race-hud, .typing-view) { display: none; }
+  .race-hud { margin-bottom: 0.4rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

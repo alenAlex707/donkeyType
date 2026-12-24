@@ -9,12 +9,15 @@ export function attachNameTag(car, label) {
   canvas.width = Math.ceil(Math.min(context.measureText(label).width, 476)) + padding * 2;
   canvas.height = 66;
 
-  context.fillStyle = 'rgba(17, 24, 32, 0.92)';
-  context.fillRect(0, 0, canvas.width, canvas.height);
   context.font = font;
   context.textBaseline = 'middle';
   context.textAlign = 'center';
-  context.fillStyle = '#f4f6f8';
+  // An outline keeps the name readable over sky, dust or trees without a box behind it.
+  context.lineJoin = 'round';
+  context.lineWidth = 9;
+  context.strokeStyle = 'rgba(20, 12, 6, 0.8)';
+  context.strokeText(label, canvas.width / 2, canvas.height / 2, canvas.width - padding * 2);
+  context.fillStyle = '#ffffff';
   context.fillText(label, canvas.width / 2, canvas.height / 2, canvas.width - padding * 2);
 
   const map = new THREE.CanvasTexture(canvas);
