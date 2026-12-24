@@ -47,7 +47,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     <dl class="telemetry">
       <div><dt>wpm</dt><dd data-stat="wpm">0</dd></div>
       <div><dt>accuracy</dt><dd data-stat="accuracy">100%</dd></div>
-      <div><dt>lap</dt><dd data-stat="progress">0%</dd></div>
+      <div><dt>stage</dt><dd data-stat="progress">0%</dd></div>
     </dl>
     <p class="start-hint">Start typing to launch</p>
     <p class="personal-best" hidden></p>

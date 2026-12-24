@@ -9,6 +9,7 @@ import { createSky, createSkyReflections, paintSky } from './sky.js';
 import { tuning } from './tuning.js';
 
 const shadowReach = 22;
+const pixelBudget = 1_400_000;
 
 function createSun() {
   const sun = new THREE.DirectionalLight();
@@ -66,14 +67,16 @@ export function setupScene(canvas) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
 
-    // Cap pixel density to limit GPU work. CSS controls the display size.
-    const pixelRatio = Math.min(window.devicePixelRatio, maxPixelRatio);
+    // Spend extra sharpness only while the window is small enough to afford it, so
+    // going full screen doesn't slow the game down. CSS controls the display size.
+    const affordable = Math.max(1, Math.sqrt(pixelBudget / (width * height)));
+    const pixelRatio = Math.min(window.devicePixelRatio, maxPixelRatio, affordable);
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(pixelRatio);
     composer.setSize(width, height);
-    // Glow is blurry anyway, so half resolution looks the same for a quarter of the work.
-    bloom.setSize(width * pixelRatio / 2, height * pixelRatio / 2);
+    // Glow is blurry anyway, so a third of the resolution looks the same for a ninth of the work.
+    bloom.setSize(width * pixelRatio / 3, height * pixelRatio / 3);
   }
 
   // Give up sharpness first, then the glow, then the shadows.

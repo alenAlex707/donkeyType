@@ -65,6 +65,7 @@ function matchLightToClock() {
   const daylight = daylightAt(Number.isFinite(chosen) ? chosen : hourOf(new Date()));
   setDaylight(daylight);
   setLamps(trackMesh, daylight.lamps);
+  carEffects.setDaylight(daylight);
 }
 
 function useCircuit(seed) {
@@ -117,6 +118,7 @@ function finishRace({ id, text }, run, accuracy) {
 function mountMultiplayer(roomCode) {
   const lanes = [0, -1.65, 1.65, -3.30, 3.30];
   const colors = [0x56d9ff, 0xf778d0, 0x9bdd55, 0xb8a2ff, 0xffdf65];
+  const laneFit = 0.88;
   const localColor = '#e4261f'; // Every player sees their own car in red.
   const roster = new Map();
   let localId;
@@ -129,8 +131,9 @@ function mountMultiplayer(roomCode) {
   let client;
   let leaving = false;
 
-  // Narrow the cars so all five lanes fit inside the painted track edges.
-  car.scale.x = 0.84;
+  // Narrow the cars so all five fit side by side. Scaling the body, inside the
+  // drift rotation, keeps them from skewing as they slide.
+  car.userData.body.scale.x = laneFit;
   function startRace() {
     if (status === 'lobby' || status === 'finished') client.start();
   }
@@ -173,7 +176,7 @@ function mountMultiplayer(roomCode) {
       taken.add(lane);
       const opponent = id === localId ? null : createCar({ color: colors[lane] });
       if (opponent) {
-        opponent.scale.x = car.scale.x;
+        opponent.userData.body.scale.x = laneFit;
         scene.add(opponent);
       }
       const tag = attachNameTag(opponent ?? car, opponent ? name : `${name} (you)`);

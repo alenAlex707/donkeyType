@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTrackPoint, lapLength, roadWidth, seededRandom } from './circuit.js';
-import { createBarriers, createGrandstand, createStartingGrid } from './circuitDetails.js';
+import { createStageTape, createStartArch } from './circuitDetails.js';
 import { createScenery } from './scenery.js';
 
 const segments = 512;
@@ -26,15 +26,37 @@ function createGrain() {
   return grain;
 }
 
+function createGravel() {
+  const texture = createGrain();
+  const context = texture.image.getContext('2d');
+  const random = seededRandom(5);
+  // Loose stones of different sizes keep the road from looking like smooth tarmac.
+  for (let i = 0; i < 1500; i++) {
+    const shade = Math.round(120 + random() * 135);
+    context.fillStyle = `rgb(${shade}, ${shade}, ${shade})`;
+    const size = 1 + random() * 3.5;
+    context.fillRect(random() * 256, random() * 256, size, size);
+  }
+  return texture;
+}
+
+// Whole waves around the lap keep a wandering edge continuous at the start line.
+function wander(base, amount, phase) {
+  return (index) => {
+    const angle = index / segments * Math.PI * 2;
+    return base + amount * (0.6 * Math.sin(angle * 23 + phase) + 0.4 * Math.sin(angle * 61 + phase * 2));
+  };
+}
+
 function createRibbon(samples, inner, outer, height, palette, { map = null, roughness = 0.88 } = {}) {
   const positions = [];
   const uvs = [];
   const normals = [];
   const colors = [];
-  // Painting whole faces keeps the red and white curb blocks crisp at their boundaries.
   const shades = palette.map((color) => new THREE.Color(color));
 
-  function push(index, offset, color) {
+  function push(index, offsetAt, color) {
+    const offset = offsetAt(index);
     // The perpendicular to the tangent keeps both edges a fixed distance away.
     const { position, tangent } = samples[index % segments];
     positions.push(position.x - tangent.z * offset, height, position.z + tangent.x * offset);
@@ -46,8 +68,8 @@ function createRibbon(samples, inner, outer, height, palette, { map = null, roug
 
   for (let i = 0; i < segments; i++) {
     const color = shades[Math.floor(i / 4) % shades.length];
-    for (const [step, offset] of [[0, inner], [0, outer], [1, inner], [0, outer], [1, outer], [1, inner]]) {
-      push(i + step, offset, color);
+    for (const [step, offsetAt] of [[0, inner], [0, outer], [1, inner], [0, outer], [1, outer], [1, inner]]) {
+      push(i + step, offsetAt, color);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -64,7 +86,7 @@ function createGround(grain) {
   const geometry = new THREE.PlaneGeometry(260, 260, 78, 78);
   const positions = geometry.getAttribute('position');
   const colors = new Float32Array(positions.count * 3);
-  const base = new THREE.Color(0x7c8a4c);
+  const base = new THREE.Color(0x6f8545);
   const shade = new THREE.Color();
   for (let i = 0; i < positions.count; i++) {
     const band = Math.sin(positions.getY(i) * 0.58 + positions.getX(i) * 0.27);
@@ -85,19 +107,21 @@ export function createTrack(circuit) {
   const samples = Array.from({ length: segments }, (_, i) => getTrackPoint(circuit, i / segments));
   const edge = roadWidth / 2;
   const grain = createGrain();
-  track.add(createGround(grain),
-    createRibbon(samples, -edge - 1.45, edge + 1.45, -0.024, [0x8b8a80], { map: grain }),
-    createRibbon(samples, -edge, edge, 0, [0x4a4b55], { map: grain, roughness: 0.72 }));
-
-  const grandstand = createGrandstand(circuit);
-  const curb = [0xf0e8d8, 0xd33630];
+  const gravel = createGravel();
+  const dirt = { map: gravel, roughness: 1 };
   track.add(
-    createRibbon(samples, -edge - 0.59, -edge, 0.025, curb),
-    createRibbon(samples, edge, edge + 0.59, 0.025, curb),
-    createRibbon(samples, -edge + 0.12, -edge + 0.21, 0.01, [0xf5efdf]),
-    createRibbon(samples, edge - 0.21, edge - 0.12, 0.01, [0xf5efdf]),
-    createBarriers(samples, -edge - 1.45), createBarriers(samples, edge + 1.45),
-    createStartingGrid(circuit), grandstand, createScenery(circuit, grandstand),
+    createGround(grain),
+    createRibbon(samples, wander(-edge - 1.1, 0.45, 1), wander(edge + 1.1, 0.45, 4), -0.024, [0x857a4c], dirt),
+    createRibbon(samples, wander(-edge, 0.22, 2), wander(edge, 0.22, 5), 0, [0xb08a60, 0xad875d], dirt),
+  );
+  // Passing cars press two darker, smoother ruts into the loose surface.
+  for (const center of [-2.5, -0.8, 0.8, 2.5]) {
+    track.add(createRibbon(samples, wander(center - 0.32, 0.12, center), wander(center + 0.32, 0.12, center + 1),
+      0.006, [0x8f6c48, 0x8c6945], dirt));
+  }
+  track.add(
+    createStageTape(samples, -edge - 1.5), createStageTape(samples, edge + 1.5),
+    createStartArch(circuit), createScenery(circuit),
   );
   return track;
 }

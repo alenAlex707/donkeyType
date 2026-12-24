@@ -1,27 +1,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getTrackPoint, roadWidth, seededRandom } from './circuit.js';
+import { roadWidth, seededRandom } from './circuit.js';
+import { createGlowTexture } from './glowTexture.js';
+import { besideTrack, distanceToCircuit, instance, paint, sampleCircuit } from './placement.js';
+import { createRoadside } from './roadside.js';
 
 const boardColors = [['#e4261f', '#fff4e2'], ['#152238', '#7fdcff'], ['#f4c430', '#1b1a20'], ['#f3eee4', '#1b1a20']];
 const slogans = ['QWERTY', 'HOME ROW', 'CAPS LOCK', 'SPACEBAR'];
-
-function paint(geometry, color) {
-  // Baking color into each part lets a whole tree or lamp draw as one object.
-  const part = geometry.index ? geometry.toNonIndexed() : geometry;
-  const shade = new THREE.Color(color);
-  const colors = new Float32Array(part.getAttribute('position').count * 3);
-  for (let i = 0; i < colors.length; i += 3) shade.toArray(colors, i);
-  part.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  part.deleteAttribute('uv');
-  return part;
-}
-
-function instance(geometry, material, matrices) {
-  const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-  matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-  mesh.castShadow = true;
-  return mesh;
-}
 
 function createPine() {
   const parts = [paint(new THREE.CylinderGeometry(0.13, 0.19, 1, 6).translate(0, 0.5, 0), 0x5b4234)];
@@ -40,54 +25,26 @@ function createRoundTree() {
   return mergeGeometries(parts);
 }
 
-function createGlowTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const context = canvas.getContext('2d');
-  const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, '#fff');
-  gradient.addColorStop(0.5, '#555');
-  gradient.addColorStop(1, '#000');
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
-}
-
-export function distanceToCircuit(samples, x, z) {
-  return Math.min(...samples.map(({ position }) => Math.hypot(position.x - x, position.z - z)));
-}
-
-function createForest(samples, keepOut) {
+function createForest(samples) {
   const random = seededRandom(7);
   const pines = [];
   const rounds = [];
   const placement = new THREE.Object3D();
-  for (let attempt = 0; attempt < 620; attempt++) {
+  for (let attempt = 0; attempt < 900; attempt++) {
     const angle = random() * Math.PI * 2;
     // The square root spreads points evenly instead of crowding the center.
     const radius = Math.sqrt(random()) * 63;
     const [x, z] = [Math.cos(angle) * radius, Math.sin(angle) * radius];
-    if (Math.hypot(x - keepOut.x, z - keepOut.z) < 15 || distanceToCircuit(samples, x, z) < 10) continue;
+    // Leave a clearing beside the road for spectators and signs.
+    if (distanceToCircuit(samples, x, z) < 11.2) continue;
     placement.position.set(x, -0.05, z);
     placement.rotation.y = random() * Math.PI * 2;
     placement.scale.setScalar(0.75 + random() * 0.75);
     placement.updateMatrix();
-    (random() < 0.7 ? pines : rounds).push(placement.matrix.clone());
+    (random() < 0.78 ? pines : rounds).push(placement.matrix.clone());
   }
   const foliage = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 });
   return [instance(createPine(), foliage, pines), instance(createRoundTree(), foliage, rounds)];
-}
-
-function besideTrack(circuit, samples, progress, offset, clearance) {
-  const { position, tangent } = getTrackPoint(circuit, progress);
-  const x = position.x - tangent.z * offset;
-  const z = position.z + tangent.x * offset;
-  // Another part of the lap can pass close by, so check against the whole circuit.
-  if (distanceToCircuit(samples, x, z) < clearance) return null;
-  const place = new THREE.Object3D();
-  place.position.set(x, 0, z);
-  place.rotation.y = Math.atan2(tangent.x, tangent.z);
-  return place;
 }
 
 function createBoards(circuit, samples) {
@@ -112,9 +69,9 @@ function createBoards(circuit, samples) {
     return new THREE.MeshStandardMaterial({ map, roughness: 0.6 });
   });
 
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 10; i++) {
     const side = i % 2 ? 1 : -1;
-    const place = besideTrack(circuit, samples, (i + 0.5) / 18, side * (roadWidth / 2 + 3.6), roadWidth / 2 + 3.4);
+    const place = besideTrack(circuit, samples, (i + 0.5) / 10, side * (roadWidth / 2 + 3.6), roadWidth / 2 + 3.4);
     if (!place) continue;
     // Angle each board towards approaching cars so it can be read in time.
     place.rotation.y += side * (Math.PI / 2 + 0.5);
@@ -136,9 +93,9 @@ function createBoards(circuit, samples) {
 
 function createFloodlights(circuit, samples) {
   const matrices = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 8; i++) {
     const side = i % 2 ? -1 : 1;
-    const place = besideTrack(circuit, samples, i / 14 + 0.045, side * (roadWidth / 2 + 2.4), roadWidth / 2 + 2.2);
+    const place = besideTrack(circuit, samples, i / 8 + 0.045, side * (roadWidth / 2 + 2.4), roadWidth / 2 + 2.2);
     if (!place) continue;
     // Local x points left of travel, so turn the lamps to face the road on either side.
     if (side < 0) place.rotation.y += Math.PI;
@@ -147,7 +104,7 @@ function createFloodlights(circuit, samples) {
   }
   const poleMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.5 });
   const pole = mergeGeometries([
-    paint(new THREE.CylinderGeometry(0.07, 0.12, 6.4, 8).translate(0, 3.2, 0), 0x4a5163),
+    paint(new THREE.CylinderGeometry(0.09, 0.13, 6.4, 8).translate(0, 3.2, 0), 0x6b4f3a),
     paint(new THREE.BoxGeometry(1.2, 0.1, 0.1).translate(0.5, 6.35, 0), 0x4a5163),
     paint(new THREE.BoxGeometry(0.55, 0.16, 1.5).translate(1, 6.3, 0), 0x333947),
   ]);
@@ -156,7 +113,7 @@ function createFloodlights(circuit, samples) {
   lamps.name = 'Lamps';
   lamps.castShadow = false;
 
-  // Fourteen real lights would be slow, so paint a soft pool on the road under each lamp.
+  // Eight real lights would be slow, so paint a soft pool on the road under each lamp.
   const pool = new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2).translate(5.5, 0.032, 0);
   const pools = instance(pool, new THREE.MeshBasicMaterial({
     map: createGlowTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
@@ -174,13 +131,14 @@ export function setLamps(track, strength) {
   pools.material.color.setRGB(0.36 * strength, 0.29 * strength, 0.2 * strength);
 }
 
-export function createScenery(circuit, grandstand) {
-  const samples = Array.from({ length: 160 }, (_, i) => getTrackPoint(circuit, i / 160));
+export function createScenery(circuit) {
+  const samples = sampleCircuit(circuit, 160);
   const scenery = new THREE.Group();
   scenery.add(
-    ...createForest(samples, grandstand.position),
+    ...createForest(samples),
     ...createFloodlights(circuit, samples),
     createBoards(circuit, samples),
+    createRoadside(circuit, samples),
   );
   return scenery;
 }
