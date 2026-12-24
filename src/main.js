@@ -21,7 +21,6 @@ import { tuning } from './scene/tuning.js';
 import { loadName, saveName } from './storage/driverName.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
 import { mountCircuitHud } from './ui/circuitHud.js';
-import { trackKeyboardInset } from './ui/keyboardInset.js';
 import { askForName } from './ui/namePrompt.js';
 import { mountRaceHud } from './ui/raceHud.js';
 import { mountRaceStatus } from './ui/raceStatus.js';
@@ -331,7 +330,6 @@ function mountMultiplayer(roomCode) {
   };
 }
 
-trackKeyboardInset();
 if (room !== null) useCircuit(0);
 const multiplayer = room === null ? null : mountMultiplayer(room);
 if (!multiplayer) {

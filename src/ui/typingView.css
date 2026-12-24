@@ -105,18 +105,6 @@
 .race-hint.urgent { padding: 0.15rem 0.6rem; border-radius: 3px; background: var(--accent); color: var(--ink); }
 .race-hint.urgent + .personal-best { display: none; }
 
-.key-capture {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 1px;
-  padding: 0;
-  opacity: 0;
-  pointer-events: none;
-  /* iPhones zoom the page in when a focused field has smaller text than this. */
-  font-size: 16px;
-}
-
 .focus-hint {
   position: absolute;
   inset: 0;

@@ -19,7 +19,6 @@
   --heavy: italic 900;
   --strong: 800;
   --radius: 4px;
-  --keyboard: 0px;
   --gutter: clamp(1rem, 2.5vw, 2.25rem);
   font: 1rem/1.4 var(--ui);
   font-variant-numeric: tabular-nums;
@@ -33,10 +32,6 @@
 }
 
 body > canvas { position: fixed; inset: 0; z-index: -1; }
-/* Lift the car into the space left above a phone's keyboard. */
-body.keyboard-open > canvas { transform: translateY(calc(var(--keyboard) / -3)); }
-body.keyboard-open :is(.room-entry, .room-reference) { display: none; }
-body.keyboard-open .race-standings { bottom: calc(var(--keyboard) + 0.6rem); }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 

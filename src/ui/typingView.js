@@ -10,12 +10,10 @@ import {
   handleKey,
   isTypingKey,
 } from '../engine/typingEngine.js';
-import { createKeyCapture } from './keyCapture.js';
 import { changedRange, wordAt } from './passageDiff.js';
 import './typingView.css';
 
 const confirmWindowMs = 2000;
-const touchScreen = window.matchMedia('(pointer: coarse)');
 
 let state;
 let nitro = createNitro();
@@ -68,11 +66,10 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   const hint = stats.querySelector('.race-hint');
   const focusHint = document.createElement('p');
   focusHint.className = 'focus-hint';
-  const capture = createKeyCapture(pressKey);
   const lapBar = document.createElement('div');
   lapBar.className = 'lap-bar';
   lapBar.innerHTML = '<div></div>';
-  panel.append(capture.field, passage, focusHint, stats, lapBar);
+  panel.append(passage, focusHint, stats, lapBar);
   document.querySelector('.dashboard').append(panel);
 
   const pickPassage = createPassagePicker();
@@ -91,7 +88,6 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     nitro = createNitro();
     bestLabel = '';
     restart = { key: null, until: 0 };
-    capture.reset();
   }
 
   function setInputLocked(locked) {
@@ -106,8 +102,8 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   }
 
   function focusPassage() {
-    // Without preventScroll, phones push the page up and hide the passage.
-    capture.field.focus({ preventScroll: true });
+    // Keys reach the race whenever no form control is holding them.
+    document.activeElement?.blur();
   }
 
   function startNewRace() {
@@ -146,7 +142,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     const wordDelete = event.ctrlKey && event.key === 'Backspace';
     if ((event.ctrlKey && !wordDelete) || event.metaKey || event.altKey || event.isComposing) return;
     // Form controls need their own typing and keyboard activation.
-    if (event.target !== capture.field && event.target instanceof HTMLElement &&
+    if (event.target instanceof HTMLElement &&
         (event.target.isContentEditable || event.target.closest('input, textarea, select, button, a'))) return;
 
     const key = wordDelete ? 'Ctrl+Backspace' : event.key;
@@ -162,8 +158,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     }
 
     if (!isTypingKey(key)) return;
-    // Stopping the default also keeps the key out of the hidden field, where it would count twice.
-    if (key === ' ' || event.key === 'Backspace' || event.target === capture.field) event.preventDefault();
+    if (key === ' ' || event.key === 'Backspace') event.preventDefault();
     pressKey(key);
   });
 
@@ -176,11 +171,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     if (state === previous) return;
     nitro = advanceNitro(nitro, previous, state, timestamp);
     onKey?.(key);
-    if (state.finished) {
-      // Closing the phone keyboard uncovers the results.
-      capture.field.blur();
-      onLocalFinish?.();
-    }
+    if (state.finished) onLocalFinish?.();
 
     // Save at the finish event so later frames only read the result.
     if (onFinish && state.finished) {
@@ -209,17 +200,11 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     return typos > 0 ? `${plural(typos, 'typo')} to fix` : '';
   }
 
-  function focusHintText(now) {
-    if (state.finished || !state.text) return '';
+  function focusHintText() {
+    if (state.finished || inputLocked) return '';
     const focused = document.activeElement;
-    if (touchScreen.matches) {
-      // A tablet with a real keyboard can type without the field, so trust recent keys.
-      const typedRecently = state.log.length > 0 && now - state.log.at(-1).timestamp < 3000;
-      const canType = !inputLocked || state.startTime === null;
-      return canType && !typedRecently && focused !== capture.field ? 'Tap here to type' : '';
-    }
-    const elsewhere = focused !== capture.field && focused?.closest('input, textarea, select, button, a');
-    return !inputLocked && (elsewhere || !document.hasFocus()) ? 'Click here to type' : '';
+    const elsewhere = focused?.closest('input, textarea, select, button, a');
+    return elsewhere || !document.hasFocus() ? 'Click here to type' : '';
   }
 
   function markFirstTypo() {
@@ -277,7 +262,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
 
     setText(hint, hintText(now));
     hint.classList.toggle('urgent', isStuckOnTypos() || now < restart.until);
-    const focusText = focusHintText(now);
+    const focusText = focusHintText();
     // Keep the old words while the hint fades out.
     if (focusText) setText(focusHint, focusText);
     panel.classList.toggle('needs-focus', Boolean(focusText));

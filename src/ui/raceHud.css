@@ -68,14 +68,8 @@
 @media (max-width: 700px) {
   .race-hud { bottom: 9rem; }
   .solo-results { bottom: 9rem; }
-  /* The card repeats the passage panel's numbers, and small phones can't fit both. */
+  /* The card repeats the passage panel's numbers, and small windows can't fit both. */
   body:has(.solo-results:not([hidden])) :is(.race-hud, .typing-view) { display: none; }
-  body.keyboard-open .race-hud { bottom: calc(var(--keyboard) + 0.6rem); }
-}
-
-/* Touch players tap these buttons, so the key names only add clutter. */
-@media (pointer: coarse) {
-  .solo-results kbd { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -12,8 +12,6 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
 
-On a phone, tap the passage to open the keyboard. Autocorrect and swiped words are ignored, so every letter has to be typed.
-
 ### Solo and ghost runs
 
 Start typing as soon as the page loads. After you finish, the game saves your fastest run for that passage in the current browser. Press **Enter** for a new race with a different passage. Every passage comes up once before any repeats. Press **Esc** to retry the same passage and race its ghost, which replays the timing of your saved keystrokes. Each restart also generates a new stage, so you can retry the same text on a different layout.
