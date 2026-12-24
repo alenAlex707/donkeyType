@@ -10,7 +10,9 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 ## How to play
 
-Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy.
+Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
+
+On a phone, tap the passage to open the keyboard. Autocorrect and swiped words are ignored, so every letter has to be typed.
 
 ### Solo and ghost runs
 
@@ -24,13 +26,13 @@ Six seconds of typing without a mistake fires nitro. It lasts until you make a t
 | --- | --- |
 | Backspace | Delete one character |
 | Ctrl + Backspace | Delete the previous typed word |
-| Enter | Start a new solo race, or start a round from the multiplayer lobby or results |
-| Esc | Retry the current passage in solo |
+| Enter | Start a new solo race, or start a round from the multiplayer lobby or results. Press twice during a solo race |
+| Esc | Retry the current passage in solo. Press twice during a race |
 
 ### Multiplayer
 
 1. From the main page, enter a display name and choose **Create room**, or enter an existing room code and choose **Join room**. The server issues each code, so only people with your code or invite link can join.
-2. In the lobby, choose **Copy invite link** and send it to your friends. The lobby shows everyone who has joined.
+2. In the lobby, choose **Copy invite link** and send it to your friends. They are asked for a name before joining, and the browser remembers it. The lobby shows everyone who has joined.
 3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and stage.
 4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** for a new passage and stage.
 
@@ -83,7 +85,7 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
 | [Google Fonts](https://fonts.google.com/) | Serves Archivo for the interface and JetBrains Mono for the passage. System fonts take over if it is unreachable. |
-| Browser `localStorage` | Saves solo personal bests and the keystroke logs that power their ghosts. |
+| Browser `localStorage` | Saves your name, solo personal bests, and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 
 ### Production configuration

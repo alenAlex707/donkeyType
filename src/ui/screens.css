@@ -19,6 +19,7 @@
   --heavy: italic 900;
   --strong: 800;
   --radius: 4px;
+  --keyboard: 0px;
   --gutter: clamp(1rem, 2.5vw, 2.25rem);
   font: 1rem/1.4 var(--ui);
   font-variant-numeric: tabular-nums;
@@ -32,6 +33,10 @@
 }
 
 body > canvas { position: fixed; inset: 0; z-index: -1; }
+/* Lift the car into the space left above a phone's keyboard. */
+body.keyboard-open > canvas { transform: translateY(calc(var(--keyboard) / -3)); }
+body.keyboard-open :is(.room-entry, .room-reference) { display: none; }
+body.keyboard-open .race-standings { bottom: calc(var(--keyboard) + 0.6rem); }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
@@ -214,6 +219,7 @@ body:has(.room-panel:not([hidden])) .race-hud { display: none; }
 .rate-limited .race-status { padding-bottom: 1.1rem; color: #ff9c9c; }
 .rate-limited :is(.typing-passage, .typing-stats) { display: none; }
 
+.name-panel { width: min(25rem, calc(100% - 2rem)); }
 .results-panel { width: min(46rem, calc(100% - 2rem)); }
 .results-scroll { overflow-x: auto; margin-top: 1.4rem; }
 .results-panel table { border-collapse: separate; border-spacing: 0 0.4rem; width: 100%; }
@@ -233,5 +239,5 @@ body:has(.room-panel:not([hidden])) .race-hud { display: none; }
   .results-panel :is(th, td) { padding: 0 0.35rem; }
   .results-panel td:first-child { padding-left: 0.8rem; font-size: 1.25rem; }
   .results-panel td:nth-child(2) { min-width: 4.8rem; }
-  .race-standings { width: 11.5rem; font-size: 0.85rem; }
+  .race-standings { width: 9.5rem; font-size: 0.85rem; }
 }

@@ -18,8 +18,11 @@ import { createSpeedEffects } from './scene/speedEffects.js';
 import { createSpeedLines } from './scene/speedLines.js';
 import { createTrack, disposeMeshes } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
+import { loadName, saveName } from './storage/driverName.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
 import { mountCircuitHud } from './ui/circuitHud.js';
+import { trackKeyboardInset } from './ui/keyboardInset.js';
+import { askForName } from './ui/namePrompt.js';
 import { mountRaceHud } from './ui/raceHud.js';
 import { mountRaceStatus } from './ui/raceStatus.js';
 import { leaveRoom, mountRoomEntry, newRoom, showRoomInUrl } from './ui/roomEntry.js';
@@ -36,9 +39,13 @@ const speedEffects = createSpeedEffects(camera);
 const updateSpeedLines = createSpeedLines(camera);
 const circuitHud = mountCircuitHud();
 const drawRaceHud = mountRaceHud();
-const soloResults = room === null ? mountSoloResults() : null;
+const soloResults = room === null ? mountSoloResults({
+  onNext: () => soloView.startNewRace(),
+  onRetry: () => soloView.retryRace(),
+}) : null;
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+let soloView;
 let trackSeed;
 let circuit;
 let trackMesh;
@@ -263,10 +270,7 @@ function mountMultiplayer(roomCode) {
     raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), performance.now());
   }
 
-  const name = params.get('name')?.trim() || `Player-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;
-  if (!roomCode) {
-    raceView.showConnection('A room code is required');
-  } else {
+  function joinRoom(name) {
     raceView.showConnection(roomCode === newRoom ? 'Creating room…' : 'Joining room…');
     try {
       client = connect(roomUrl(roomCode), {
@@ -294,6 +298,20 @@ function mountMultiplayer(roomCode) {
     }
   }
 
+  const knownName = params.get('name')?.trim() || loadName();
+  if (!roomCode) {
+    raceView.showConnection('A room code is required');
+  } else if (knownName) {
+    joinRoom(knownName);
+  } else {
+    // Invite links carry no name, so ask before friends show up as strangers.
+    view.panel.hidden = true;
+    askForName((name) => {
+      saveName(name);
+      joinRoom(name);
+    });
+  }
+
   return {
     get rateLimitedProgress() {
       return rateLimitedProgress;
@@ -313,10 +331,11 @@ function mountMultiplayer(roomCode) {
   };
 }
 
+trackKeyboardInset();
 if (room !== null) useCircuit(0);
 const multiplayer = room === null ? null : mountMultiplayer(room);
 if (!multiplayer) {
-  mountTypingView({ onReset: resetRace, onFinish: finishRace });
+  soloView = mountTypingView({ onReset: resetRace, onFinish: finishRace });
   mountRoomEntry();
 }
 

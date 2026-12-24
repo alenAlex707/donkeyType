@@ -1,3 +1,4 @@
+import { loadName, saveName } from '../storage/driverName.js';
 import './screens.css';
 
 export const newRoom = 'new';
@@ -22,7 +23,7 @@ export function mountRoomEntry() {
   form.setAttribute('aria-label', 'Multiplayer');
   form.innerHTML = `
     <div class="shortcuts"><kbd>Enter</kbd> New race <kbd>Esc</kbd> Retry</div>
-    <input aria-label="Name" placeholder="Name" name="name" autocomplete="nickname">
+    <input aria-label="Name" placeholder="Name" name="name" autocomplete="nickname" maxlength="20">
     <input aria-label="Room code" placeholder="Room code" name="room" required>
     <div class="race-actions">
       <button type="submit">Join room</button>
@@ -32,8 +33,10 @@ export function mountRoomEntry() {
 
   const name = form.elements.namedItem('name');
   const room = form.elements.namedItem('room');
+  name.value = loadName();
 
   function enterRoom(code) {
+    saveName(name.value.trim());
     const url = new URL(location.href);
     url.searchParams.set('room', code);
     if (name.value.trim()) url.searchParams.set('name', name.value.trim());

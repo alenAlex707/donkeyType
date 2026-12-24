@@ -8,7 +8,7 @@ export function mountRaceStatus(panel, { onStart, onLeave }) {
   const overlay = document.createElement('div');
   overlay.className = 'race-overlay';
   overlay.innerHTML = `
-    <section class="room-panel connection-panel" aria-labelledby="connection-title">
+    <section class="room-panel connection-panel" aria-labelledby="connection-title" hidden>
       <h2 id="connection-title" role="status"></h2>
       <p class="connection-detail" hidden></p>
       <div class="race-actions" hidden>
