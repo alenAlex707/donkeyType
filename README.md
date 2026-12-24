@@ -4,13 +4,13 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 **[Play Donkeytype](https://donkeytype-fawn.vercel.app/)**
 
-![Rally car sliding through a gravel corner at dusk behind its translucent ghost, with the passage, stage map, and speed dial on screen](docs/screenshots/solo-race.jpg)
+![Rally car sliding through a gravel corner at dusk behind its translucent ghost, with the passage, stage map, and speed readout on screen](docs/screenshots/solo-race.jpg)
 
 [How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Tests](#tests)
 
 ## How to play
 
-Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dial shows your speed and nitro charge. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy.
+Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy.
 
 ### Solo and ghost runs
 
@@ -82,6 +82,7 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
+| [Google Fonts](https://fonts.google.com/) | Serves Archivo for the interface and JetBrains Mono for the passage. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves solo personal bests and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 
