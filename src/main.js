@@ -4,34 +4,50 @@ import {
   createClockSync, createTrack as createOpponentTrack, pushSnapshot, sampleAt, serverNow, updateClockSync,
 } from './net/interpolation.js';
 import { createCar, updateCar } from './scene/car.js';
+import { createCarEffects } from './scene/carEffects.js';
+import { animateCar } from './scene/carMotion.js';
 import { updateChaseCamera } from './scene/chaseCamera.js';
 import { generateCircuit } from './scene/circuit.js';
 import { setGridSignal } from './scene/circuitDetails.js';
 import { attachNameTag, disposeNameTag } from './scene/nameTag.js';
+import { daylightAt, hourOf } from './scene/daylight.js';
 import { setupScene } from './scene/sceneSetup.js';
-import { smoothTowards } from './scene/smoothing.js';
+import { setLamps } from './scene/scenery.js';
+import { smoothTowards, springTowards } from './scene/smoothing.js';
 import { createSpeedEffects } from './scene/speedEffects.js';
+import { createSpeedLines } from './scene/speedLines.js';
 import { createTrack, disposeMeshes } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
 import { mountCircuitHud } from './ui/circuitHud.js';
+import { mountRaceHud } from './ui/raceHud.js';
 import { mountRaceStatus } from './ui/raceStatus.js';
-import { leaveRoom, mountRoomEntry } from './ui/roomEntry.js';
+import { leaveRoom, mountRoomEntry, newRoom, showRoomInUrl } from './ui/roomEntry.js';
 import { getScreen } from './ui/screens.js';
-import { getCurrentProgress, getRaceStartTime, mountTypingView } from './ui/typingView.js';
+import { mountSoloResults } from './ui/soloResults.js';
+import {
+  getCurrentNitroCharge, getCurrentProgress, getRaceStartTime, mountTypingView,
+} from './ui/typingView.js';
 
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
-const { scene, camera, renderer } = setupScene(document.querySelector('canvas'));
+const { scene, camera, render, setDaylight } = setupScene(document.querySelector('canvas'));
 const speedEffects = createSpeedEffects(camera);
+const updateSpeedLines = createSpeedLines(camera);
 const circuitHud = mountCircuitHud();
+const drawRaceHud = mountRaceHud();
+const soloResults = room === null ? mountSoloResults() : null;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let trackSeed;
 let circuit;
 let trackMesh;
 
-let displayedProgress = 0;
-let ghostProgress = 0;
+const atGrid = { position: 0, velocity: 0 };
+let playerMotion = atGrid;
+let ghostMotion = atGrid;
+let nitro = 0;
+let celebrated = false;
 let ghostTimeline;
 let resetPending = false;
 let previousTime;
@@ -40,6 +56,16 @@ const car = createCar();
 const ghost = room === null ? createCar({ color: 0x79ddff, ghost: true }) : null;
 scene.add(car);
 if (ghost) scene.add(ghost);
+const carEffects = createCarEffects(scene, car);
+
+function matchLightToClock() {
+  // Rebuilding the reflections takes a moment, so only relight between rounds.
+  // Adding ?hour=22 to the address previews another time of day.
+  const chosen = parseFloat(params.get('hour'));
+  const daylight = daylightAt(Number.isFinite(chosen) ? chosen : hourOf(new Date()));
+  setDaylight(daylight);
+  setLamps(trackMesh, daylight.lamps);
+}
 
 function useCircuit(seed) {
   if (trackSeed === seed) return;
@@ -53,14 +79,19 @@ function useCircuit(seed) {
   circuitHud.setCircuit(circuit.getSpacedPoints(90).map(({ x, z }) => [x, z]));
   trackMesh = createTrack(circuit);
   scene.add(trackMesh);
+  matchLightToClock();
   resetPending = true;
 }
 
-function advanceProgress(current, target, delta) {
-  const next = smoothTowards(current, target, tuning.progressRate, delta);
+function advanceMotion(motion, target, delta) {
+  const next = springTowards(motion, target, tuning.progressRate, delta);
 
   // Settle exactly at the target instead of moving by smaller steps forever.
-  return Math.abs(target - next) < tuning.progressEpsilon ? target : next;
+  const settled = Math.abs(target - next.position) < tuning.progressEpsilon &&
+    Math.abs(next.velocity) < tuning.progressEpsilon;
+  if (settled) return { position: target, velocity: 0 };
+  // Quick deletions near the line could carry the car past either end of the lap.
+  return { ...next, position: Math.min(1, Math.max(0, next.position)) };
 }
 
 function resetRace({ id, text }) {
@@ -70,11 +101,14 @@ function resetRace({ id, text }) {
   const bestRun = loadBestRun(id);
   ghostTimeline = bestRun?.text === text ? buildTimeline(text, bestRun.log) : [];
   ghost.visible = ghostTimeline.at(-1)?.progress === 1;
+  soloResults.hide();
   resetPending = true;
   return ghost.visible ? bestRun : null;
 }
 
-function finishRace({ id, text }, run) {
+function finishRace({ id, text }, run, accuracy) {
+  const previous = loadBestRun(id);
+  soloResults.show(run, accuracy, previous?.text === text ? previous : null);
   const saved = saveRunIfBetter(id, run);
   const bestRun = saved ? run : loadBestRun(id);
   return { saved, bestRun: bestRun?.text === text ? bestRun : null };
@@ -83,6 +117,7 @@ function finishRace({ id, text }, run) {
 function mountMultiplayer(roomCode) {
   const lanes = [0, -1.65, 1.65, -3.30, 3.30];
   const colors = [0x56d9ff, 0xf778d0, 0x9bdd55, 0xb8a2ff, 0xffdf65];
+  const localColor = '#e4261f'; // Every player sees their own car in red.
   const roster = new Map();
   let localId;
   let localFinished = false;
@@ -110,7 +145,6 @@ function mountMultiplayer(roomCode) {
     },
   });
   const raceView = mountRaceStatus(view.panel, {
-    roomCode,
     onStart: startRace,
     onLeave: () => {
       leaving = true;
@@ -144,7 +178,16 @@ function mountMultiplayer(roomCode) {
       }
       const tag = attachNameTag(opponent ?? car, opponent ? name : `${name} (you)`);
       roster.set(id, {
-        name, lane, car: opponent, tag, track: createOpponentTrack(), progress: 0, finished: false, rateLimited: false,
+        name,
+        lane,
+        local: id === localId,
+        color: id === localId ? localColor : `#${colors[lane].toString(16).padStart(6, '0')}`,
+        car: opponent,
+        tag,
+        track: createOpponentTrack(),
+        progress: 0,
+        finished: false,
+        rateLimited: false,
       });
     }
   }
@@ -172,11 +215,14 @@ function mountMultiplayer(roomCode) {
 
     status = nextStatus;
     setGridSignal(trackMesh, status);
+    // On track your own label would cover the cars ahead, and the camera already follows you.
+    const ownTag = roster.get(localId)?.tag;
+    if (ownTag) ownTag.visible = status !== 'racing';
     const localDone = localFinished || rateLimitedProgress !== null;
     view.setInputLocked(status !== 'racing' || localDone);
     // The results table needs the separate, authoritative finished message.
     if (status === 'finished') return;
-    if (status === 'lobby') raceView.showPlayers(players);
+    if (status === 'lobby') raceView.showPlayers([...roster.values()]);
     else raceView.showStandings(roster.values());
     raceView.showScreen(getScreen({ mode: 'multi', status, localFinished: localDone }), receivedAt, countdownMs);
   }
@@ -210,7 +256,7 @@ function mountMultiplayer(roomCode) {
       const entry = roster.get(id);
       if (entry?.car) pushSnapshot(entry.track, finalTime, progress);
     }
-    raceView.showResults(results, localId);
+    raceView.showResults(results, localId, (id) => roster.get(id)?.color ?? 'transparent');
     raceView.showScreen(getScreen({ mode: 'multi', status, localFinished }), performance.now());
   }
 
@@ -218,21 +264,26 @@ function mountMultiplayer(roomCode) {
   if (!roomCode) {
     raceView.showConnection('A room code is required');
   } else {
-    raceView.showConnection('Connecting…');
+    raceView.showConnection(roomCode === newRoom ? 'Creating room…' : 'Joining room…');
     try {
       client = connect(roomUrl(roomCode), {
         onOpen: () => client.join(name),
-        onWelcome: ({ playerId }) => { localId = playerId; },
+        onWelcome: ({ playerId, roomCode: issuedCode }) => {
+          localId = playerId;
+          raceView.setRoomCode(issuedCode);
+          showRoomInUrl(issuedCode);
+        },
         onRoomState,
         onSnapshot,
         onRateLimited,
         onFinished,
-        onClose: ({ reason }) => {
+        onClose: ({ code, reason }) => {
           if (leaving) return;
           status = undefined;
           view.setInputLocked(true);
           updateRoster([]);
-          raceView.showConnection('Disconnected', reason, true);
+          // The server uses 1008 to turn a join away, which isn't a connection problem.
+          raceView.showConnection(code === 1008 ? 'Can’t join this room' : 'Disconnected', reason, true);
         },
       });
     } catch {
@@ -247,11 +298,13 @@ function mountMultiplayer(roomCode) {
     get localOffset() {
       return lanes[roster.get(localId)?.lane] ?? 0;
     },
-    draw(now) {
+    draw(now, delta) {
       raceView.updateClock(now);
       const renderTime = serverNow(clockSync, now) - tuning.opponentInterpolationDelayMs;
       for (const entry of roster.values()) {
-        if (entry.car) updateCar(entry.car, circuit, sampleAt(entry.track, renderTime), lanes[entry.lane]);
+        if (!entry.car) continue;
+        updateCar(entry.car, circuit, sampleAt(entry.track, renderTime), lanes[entry.lane]);
+        animateCar(entry.car, delta);
       }
     },
   };
@@ -272,23 +325,43 @@ function frame(time) {
   const reset = resetPending;
   resetPending = false;
 
-  displayedProgress = reset ? 0 : advanceProgress(displayedProgress, targetProgress, deltaSeconds);
-  circuitHud.draw(displayedProgress);
-  updateCar(car, circuit, displayedProgress, multiplayer?.localOffset);
-  multiplayer?.draw(time);
+  const nitroCharge = getCurrentNitroCharge(time);
+  playerMotion = reset ? atGrid : advanceMotion(playerMotion, targetProgress, deltaSeconds);
+  // Ease nitro in and out so the flames and the camera don't snap.
+  nitro = reset ? 0 : smoothTowards(nitro, nitroCharge === 1 ? 1 : 0, tuning.nitroRate, deltaSeconds);
 
-  if (reset) ghostProgress = 0;
+  circuitHud.draw(playerMotion.position);
+  drawRaceHud(Math.abs(playerMotion.velocity) * tuning.displaySpeedScale, nitroCharge);
+  updateCar(car, circuit, playerMotion.position, multiplayer?.localOffset);
+  animateCar(car, deltaSeconds);
+  multiplayer?.draw(time, deltaSeconds);
+
+  if (reset) ghostMotion = atGrid;
   if (ghost?.visible) {
     const startTime = getRaceStartTime();
     const target = startTime === null ? 0 : progressAt(ghostTimeline, time - startTime);
-    if (!reset) ghostProgress = advanceProgress(ghostProgress, target, deltaSeconds);
-    updateCar(ghost, circuit, ghostProgress, tuning.ghostLateralOffset);
+    if (!reset) ghostMotion = advanceMotion(ghostMotion, target, deltaSeconds);
+    updateCar(ghost, circuit, ghostMotion.position, tuning.ghostLateralOffset);
+    animateCar(ghost, deltaSeconds);
   }
 
-  updateChaseCamera(camera, car, reset ? Infinity : deltaSeconds);
-  speedEffects.apply(displayedProgress, deltaSeconds);
+  const reducedMotion = motionPreference.matches;
+  if (reset) {
+    carEffects.clear();
+    celebrated = false;
+  }
+  // Wait for the car itself, which trails the last keystroke, to reach the line.
+  if (!celebrated && targetProgress === 1 && playerMotion.position > 0.985) {
+    celebrated = true;
+    if (!reducedMotion) carEffects.celebrate();
+  }
+  carEffects.update(deltaSeconds, nitro);
+  updateSpeedLines(deltaSeconds, reducedMotion ? 0 : nitro);
 
-  renderer.render(scene, camera);
+  updateChaseCamera(camera, car, reset ? Infinity : deltaSeconds);
+  speedEffects.apply(playerMotion.position, deltaSeconds, nitro, reducedMotion);
+
+  render(car.position, nitro, deltaSeconds);
   speedEffects.clearShake();
   requestAnimationFrame(frame);
 }

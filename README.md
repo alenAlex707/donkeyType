@@ -14,18 +14,22 @@ Type the passage shown above the track. The dashboard displays net words per min
 
 ### Solo and ghost laps
 
-Start typing as soon as the page loads. After you finish, the game saves your fastest run for that passage in the current browser. Press **Enter** to try the same passage again and race its ghost, which replays the timing of your saved keystrokes. Press **Esc** for a different passage. Each solo restart also generates a new circuit, so you can retry the same text on a different layout.
+Start typing as soon as the page loads. After you finish, the game saves your fastest run for that passage in the current browser. Press **Enter** for a new race with a different passage. Every passage comes up once before any repeats. Press **Esc** to retry the same passage and race its ghost, which replays the timing of your saved keystrokes. Each restart also generates a new circuit, so you can retry the same text on a different layout.
+
+### Nitro, drifting, and time of day
+
+Six seconds of typing without a mistake fires nitro. It lasts until you make a typo or pause for a second and a half. Your car also drifts through corners. Both are visual, so your position always comes from what you have typed. The sky and lighting follow the clock on your device. Add `?hour=22` to the address to preview another hour, from `0` to `24`.
 
 | Key | Action |
 | --- | --- |
 | Backspace | Delete one character |
 | Ctrl + Backspace | Delete the previous typed word |
-| Enter | Restart the current passage in solo, or start a round from the multiplayer lobby or results |
-| Esc | Load a different passage in solo |
+| Enter | Start a new solo race, or start a round from the multiplayer lobby or results |
+| Esc | Retry the current passage in solo |
 
 ### Multiplayer
 
-1. From the main page, enter a display name and choose **Create room**, or enter an existing room code and choose **Join room**.
+1. From the main page, enter a display name and choose **Create room**, or enter an existing room code and choose **Join room**. The server issues each code, so only people with your code or invite link can join.
 2. In the lobby, choose **Copy invite link** and send it to your friends. The lobby shows everyone who has joined.
 3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and circuit.
 4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** to generate another circuit for the group.

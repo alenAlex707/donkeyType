@@ -1,5 +1,14 @@
 import './screens.css';
 
+export const newRoom = 'new';
+
+export function showRoomInUrl(code) {
+  // Replacing the address lets a refresh rejoin this room instead of creating another.
+  const url = new URL(location.href);
+  url.searchParams.set('room', code);
+  history.replaceState(null, '', url);
+}
+
 export function leaveRoom() {
   const url = new URL(location.href);
   url.searchParams.delete('room');
@@ -12,7 +21,7 @@ export function mountRoomEntry() {
   form.className = 'room-entry';
   form.setAttribute('aria-label', 'Multiplayer');
   form.innerHTML = `
-    <div class="shortcuts"><kbd>Enter</kbd> Restart <kbd>Esc</kbd> New passage</div>
+    <div class="shortcuts"><kbd>Enter</kbd> New race <kbd>Esc</kbd> Retry</div>
     <input aria-label="Name" placeholder="Name" name="name" autocomplete="nickname">
     <input aria-label="Room code" placeholder="Room code" name="room" required>
     <div class="race-actions">
@@ -35,7 +44,7 @@ export function mountRoomEntry() {
   room.addEventListener('input', () => room.setCustomValidity(''));
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    if (room.value.trim()) enterRoom(room.value.trim());
+    if (room.value.trim()) enterRoom(room.value.trim().toUpperCase());
     else {
       room.setCustomValidity('Enter a room code.');
       room.reportValidity();
@@ -43,9 +52,8 @@ export function mountRoomEntry() {
   });
 
   form.querySelector('[type="button"]').addEventListener('click', () => {
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    const random = crypto.getRandomValues(new Uint8Array(5));
-    enterRoom(Array.from(random, (byte) => alphabet[byte % alphabet.length]).join(''));
+    // The server picks the code, so nobody can open or guess a room from here.
+    enterRoom(newRoom);
   });
   document.body.append(form);
 }

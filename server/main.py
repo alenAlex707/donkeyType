@@ -1,7 +1,9 @@
 import asyncio
 import json
 import random
+import secrets
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from uuid import uuid4
@@ -12,6 +14,10 @@ from room import Passage, Player, Room
 
 
 TICK_SECONDS = 0.05
+NEW_ROOM = "new"
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 8
+EMPTY_ROOM_SECONDS = 120
 app = FastAPI()
 
 
@@ -29,6 +35,7 @@ class LiveRoom:
     sockets: dict[str, WebSocket] = field(default_factory=dict)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     task: asyncio.Task | None = None
+    expiry: asyncio.TimerHandle | None = None
 
 
 rooms: dict[str, LiveRoom] = {}
@@ -38,10 +45,40 @@ def now_ms() -> float:
     return time.monotonic() * 1_000
 
 
-def get_room(code: str) -> LiveRoom:
-    if code not in rooms:
-        rooms[code] = LiveRoom(Room(code, lambda: random.choice(PASSAGES)))
-    return rooms[code]
+def passage_picker() -> Callable[[], Passage]:
+    # Deal from a shuffled deck so a room sees every passage before any repeats.
+    deck: list[Passage] = []
+    last: Passage | None = None
+
+    def pick() -> Passage:
+        nonlocal last
+        if not deck:
+            deck.extend(random.sample(PASSAGES, len(PASSAGES)))
+            if len(deck) > 1 and deck[-1] == last:
+                deck.reverse()
+        last = deck.pop()
+        return last
+
+    return pick
+
+
+def fresh_room(code: str) -> Room:
+    return Room(code, passage_picker())
+
+
+def create_room() -> LiveRoom:
+    # The code is the only key to a room, so it must come from a secure source and
+    # be long enough that guessing one is hopeless.
+    while True:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+        if code not in rooms:
+            rooms[code] = LiveRoom(fresh_room(code))
+            return rooms[code]
+
+
+def expire_room(live: LiveRoom) -> None:
+    if not live.sockets and rooms.get(live.room.code) is live:
+        del rooms[live.room.code]
 
 
 def room_state(room: Room, timestamp: float) -> dict:
@@ -92,8 +129,10 @@ async def disconnect(live: LiveRoom, player_id: str) -> None:
         if live.sockets:
             await broadcast(live, room_state(live.room, now_ms()))
             return
-        del rooms[live.room.code]
-        task = live.task
+        # Keep the code valid for a while so refreshing the page doesn't break an invite.
+        task, live.task = live.task, None
+        live.room = fresh_room(live.room.code)
+        live.expiry = asyncio.get_running_loop().call_later(EMPTY_ROOM_SECONDS, expire_room, live)
 
     if task is not None:
         task.cancel()
@@ -129,18 +168,27 @@ async def race_socket(socket: WebSocket, room_code: str) -> None:
                     continue
                 player = Player(player_id, name.strip())
                 while live is None:
-                    candidate = get_room(room_code)
+                    # Never create a room from a client's code, or any URL would open one.
+                    candidate = create_room() if room_code == NEW_ROOM else rooms.get(room_code)
+                    if candidate is None:
+                        await socket.close(code=1008, reason="This room doesn't exist or has closed.")
+                        return
                     async with candidate.lock:
-                        if rooms.get(room_code) is not candidate:
-                            continue  # The last member left while this join waited for the lock.
+                        if rooms.get(candidate.room.code) is not candidate:
+                            continue  # The room expired while this join waited for the lock.
                         if not candidate.room.join(player):
                             await socket.close(code=1008, reason="Room is full or outside the lobby")
                             return
                         live = candidate
                         live.sockets[player_id] = socket
+                        if live.expiry is not None:
+                            live.expiry.cancel()
+                            live.expiry = None
                         if live.task is None:
                             live.task = asyncio.create_task(run_room(live))
-                        await socket.send_json({"type": "welcome", "playerId": player_id})
+                        await socket.send_json({
+                            "type": "welcome", "playerId": player_id, "roomCode": live.room.code,
+                        })
                         await broadcast(live, room_state(live.room, now_ms()))
             elif kind == "start" or kind == "key":
                 async with live.lock:
