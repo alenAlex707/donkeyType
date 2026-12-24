@@ -21,8 +21,11 @@ vectors.
 
 ## WebSocket protocol
 
-Connect to `ws://127.0.0.1:8000/ws/{room_code}`. A room holds up to five players
-and is deleted when its last player disconnects.
+Connect to `ws://127.0.0.1:8000/ws/{room_code}`. Use `new` as the room
+code to have the server create a room and issue its code. Any other code must be
+one the server issued, or the socket closes with code `1008`. A code is eight random characters, and
+knowing it is what lets a player in. A room holds up to five players and is
+deleted two minutes after its last player disconnects.
 
 | Client message | Behavior |
 | --- | --- |
@@ -34,7 +37,7 @@ The server sends the following messages.
 
 | Type | JSON fields |
 | --- | --- |
-| `welcome` | `{ type, playerId }` |
+| `welcome` | `{ type, playerId, roomCode }` |
 | `roomState` | `{ type, status, players: [{ id, name }], passage, trackSeed, countdownMs }` |
 | `snapshot` | `{ type, t, players: [{ id, name, progress, finished, rateLimited, netWpm, accuracy }] }` |
 | `rateLimited` | `{ type, progress }`, sent once to the affected player with their last accepted progress. |

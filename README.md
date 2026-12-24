@@ -1,54 +1,58 @@
 # Donkeytype
 
-Donkeytype is a typing game where every correctly typed character moves an open-wheel car around a 3D circuit. Chase your personal best in solo mode or share a room link and race up to four friends on the same track.
+Donkeytype is a typing game where every correctly typed character moves a rally car along a 3D gravel stage. Chase your personal best in solo mode or share a room link and race up to four friends on the same track.
 
 **[Play Donkeytype](https://donkeytype-fawn.vercel.app/)**
 
-![Solo race with the passage and circuit map above the track, and a translucent blue ghost car ahead of the player](docs/screenshots/solo-race.jpg)
+![Rally car sliding through a gravel corner at dusk behind its translucent ghost, with the passage, stage map, and speed readout on screen](docs/screenshots/solo-race.jpg)
 
 [How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Tests](#tests)
 
 ## How to play
 
-Type the passage shown above the track. The dashboard displays net words per minute, accuracy, and lap progress. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy.
+Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy.
 
-### Solo and ghost laps
+### Solo and ghost runs
 
-Start typing as soon as the page loads. After you finish, the game saves your fastest run for that passage in the current browser. Press **Enter** to try the same passage again and race its ghost, which replays the timing of your saved keystrokes. Press **Esc** for a different passage. Each solo restart also generates a new circuit, so you can retry the same text on a different layout.
+Start typing as soon as the page loads. After you finish, the game saves your fastest run for that passage in the current browser. Press **Enter** for a new race with a different passage. Every passage comes up once before any repeats. Press **Esc** to retry the same passage and race its ghost, which replays the timing of your saved keystrokes. Each restart also generates a new stage, so you can retry the same text on a different layout.
+
+### Nitro, drifting, and time of day
+
+Six seconds of typing without a mistake fires nitro. It lasts until you make a typo or pause for a second and a half. Your rally car also slides through corners and throws up dust. Both are visual, so your position always comes from what you have typed. The sky and lighting follow the clock on your device. Add `?hour=22` to the address to preview another hour, from `0` to `24`.
 
 | Key | Action |
 | --- | --- |
 | Backspace | Delete one character |
 | Ctrl + Backspace | Delete the previous typed word |
-| Enter | Restart the current passage in solo, or start a round from the multiplayer lobby or results |
-| Esc | Load a different passage in solo |
+| Enter | Start a new solo race, or start a round from the multiplayer lobby or results |
+| Esc | Retry the current passage in solo |
 
 ### Multiplayer
 
-1. From the main page, enter a display name and choose **Create room**, or enter an existing room code and choose **Join room**.
+1. From the main page, enter a display name and choose **Create room**, or enter an existing room code and choose **Join room**. The server issues each code, so only people with your code or invite link can join.
 2. In the lobby, choose **Copy invite link** and send it to your friends. The lobby shows everyone who has joined.
-3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and circuit.
-4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** to generate another circuit for the group.
+3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and stage.
+4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** for a new passage and stage.
 
-![Live multiplayer race with two cars on the circuit and progress for both drivers in the bottom standings bar](docs/screenshots/multiplayer-race.jpg)
+![Night race with rally cars sliding through a corner and live standings for five drivers on the left](docs/screenshots/multiplayer-race.jpg)
 
 | Room lobby | Race results |
 | --- | --- |
-| ![Lobby showing the room code, two drivers, and the invite and start buttons](docs/screenshots/multiplayer-lobby.jpg) | ![Results table showing both drivers' finish times, WPM, and accuracy](docs/screenshots/race-results.jpg) |
+| ![Lobby showing the room code, five drivers, and the invite and start buttons](docs/screenshots/multiplayer-lobby.jpg) | ![Results table showing finish times, WPM, and accuracy for five drivers](docs/screenshots/race-results.jpg) |
 
 ## How it works
 
 ### From a keystroke to a moving car
 
-The [typing engine](src/engine/typingEngine.js) takes a key and a timestamp and returns the next typing state. That state tracks correct characters, mistakes, timing, and a keystroke log. The [typing view](src/ui/typingView.js) reads it to update the passage and dashboard. [The game loop](src/main.js) reads one number from the typing side, progress from `0` to `1`, and smooths it before passing it to the 3D scene.
+The [typing engine](src/engine/typingEngine.js) takes a key and a timestamp and returns the next typing state. That state tracks correct characters, mistakes, timing, and a keystroke log. The [typing view](src/ui/typingView.js) reads it to update the passage and dashboard. [The game loop](src/main.js) reads two numbers from the typing side, progress and nitro, each from `0` to `1`. It passes them to the 3D scene. Progress places the car, and nitro only drives effects.
 
-For example, typing 42 correct characters in a 140-character passage puts the car 30% through the lap. Deleting a correct character lowers that progress. The renderer eases the car toward the new position, so movement stays smooth between keystrokes.
+For example, typing 42 correct characters in a 140-character passage puts the car 30% through the stage. Deleting a correct character lowers that progress. The renderer eases the car toward the new position, so movement stays smooth between keystrokes.
 
-### Circuits and ghost replay
+### Stages and ghost replay
 
 The [circuit generator](src/scene/circuit.js) uses a seed to lay out a closed Three.js curve with straights, chicanes, Esses, or hairpins. The same seed produces the same circuit for every player in a multiplayer round. The car follows the curve and faces the direction of travel, while the chase camera follows behind it.
 
-The [replay module](src/engine/replay.js) turns a saved solo keystroke log into a timeline of progress. When you take another shot at that passage, the ghost reads from the timeline using your current elapsed time. That lets the same recorded run race against you on a newly generated circuit.
+The [replay module](src/engine/replay.js) turns a saved solo keystroke log into a timeline of progress. When you take another shot at that passage, the ghost reads from the timeline using your current elapsed time. That lets the same recorded run race against you on a newly generated stage.
 
 ### Why multiplayer needs a server
 
@@ -74,16 +78,17 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [GitHub](https://github.com/alenAlex707/donkeyType) | Hosts the source repository used for deployment. |
 | Vanilla JavaScript, HTML, and CSS | Run the browser typing engine, input handling, menus, and race dashboard. |
 | [Vite](https://vite.dev/) and [npm](https://docs.npmjs.com/) | Install the frontend dependencies, run the development server, and build the static site into `dist/`. |
-| [Three.js](https://threejs.org/) and WebGL | Render the circuits, cars, lighting, and chase camera in the browser. |
+| [Three.js](https://threejs.org/) and WebGL | Render the stages, cars, lighting, and chase camera in the browser. |
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
+| [Google Fonts](https://fonts.google.com/) | Serves Archivo for the interface and JetBrains Mono for the passage. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves solo personal bests and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 
 ### Production configuration
 
-**Vercel** uses the Vite preset with the repository root as its root directory, `npm run build` as the build command, and `dist` as the output directory. Set `VITE_WS_URL` to the Render service's public `wss://` address before building. Use only the origin, such as `wss://example.onrender.com`. The browser adds `/ws/<room-code>` when it joins a room.
+**Vercel** uses the Vite preset with the repository root as its root directory, `npm run build` as the build command, and `dist` as the output directory. Set `VITE_WS_URL` to the Render service's public `wss://` address before building. Use only the origin, such as `wss://example.onrender.com`. The browser adds `/ws/new` to create a room or `/ws/<room-code>` to join one.
 
 **Render** uses a Python web service rooted at `server/`. The build command is `pip install -r requirements.txt`. The start command uses the port Render provides.
 

@@ -22,10 +22,9 @@ export function attachNameTag(car, label) {
   const material = new THREE.SpriteMaterial({ map, depthWrite: false, toneMapped: false });
   const tag = new THREE.Sprite(material);
   tag.name = label;
-  tag.position.y = 1.4;
+  tag.position.y = 1.85;
   const height = 0.34;
-  // Keep the label's aspect ratio even though multiplayer cars are narrowed.
-  tag.scale.set(height * canvas.width / canvas.height / car.scale.x, height, 1);
+  tag.scale.set(height * canvas.width / canvas.height, height, 1);
   car.add(tag);
   return tag;
 }

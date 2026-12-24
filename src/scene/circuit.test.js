@@ -29,6 +29,17 @@ test('each layout has real straights and changes of direction that an oval canno
   }
 });
 
+// Node has no canvas, and this test only needs textures to exist, not their pixels.
+globalThis.document ??= {
+  createElement: () => ({
+    getContext: () => ({
+      fillRect() {}, fillText() {}, putImageData() {},
+      createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+      createRadialGradient: () => ({ addColorStop() {} }),
+    }),
+  }),
+};
+
 test('a generated circuit can be built, lit, and released', () => {
   const track = createTrack(generateCircuit(42));
   const lamps = track.getObjectByName('Start lights');

@@ -1,15 +1,20 @@
 import './screens.css';
 
 const goDurationMs = 600;
+const seats = 5;
+const placings = ['won', 'finished 2nd', 'finished 3rd', 'finished 4th', 'finished 5th'];
 
-export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
+export function mountRaceStatus(panel, { onStart, onLeave }) {
   const overlay = document.createElement('div');
   overlay.className = 'race-overlay';
   overlay.innerHTML = `
     <section class="room-panel connection-panel" aria-labelledby="connection-title">
       <h2 id="connection-title" role="status"></h2>
       <p class="connection-detail" hidden></p>
-      <button type="button" class="primary" hidden>Reload</button>
+      <div class="race-actions" hidden>
+        <button type="button" class="primary" data-action="reload">Try again</button>
+        <button type="button" data-action="solo">Play solo</button>
+      </div>
     </section>
     <section class="room-panel lobby-panel" aria-labelledby="room-title" hidden>
       <h2 id="room-title">Room <code class="room-code"></code></h2>
@@ -36,15 +41,13 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
         <button type="button" data-action="leave">Leave room</button>
       </div>
     </section>
-    <footer class="race-footer">
-      <ol class="race-standings" aria-label="Standings" hidden></ol>
-      <p class="room-reference" hidden>Room <code class="room-code"></code></p>
-    </footer>
+    <ol class="race-standings" aria-label="Standings" hidden></ol>
+    <p class="room-reference" hidden>Room <code class="room-code"></code></p>
   `;
   document.body.append(overlay);
 
   const connection = overlay.querySelector('.connection-panel');
-  const reload = connection.querySelector('button');
+  const connectionActions = connection.querySelector('.race-actions');
   const lobby = overlay.querySelector('.lobby-panel');
   const roomReference = overlay.querySelector('.room-reference');
   const lobbyPlayers = lobby.querySelector('ul');
@@ -59,16 +62,23 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
   panel.prepend(waiting);
   setRateLimited(false);
 
-  for (const code of overlay.querySelectorAll('.room-code')) code.textContent = roomCode;
-  reload.addEventListener('click', () => location.reload());
+  overlay.querySelector('[data-action="reload"]').addEventListener('click', () => location.reload());
+  overlay.querySelector('[data-action="solo"]').addEventListener('click', onLeave);
   overlay.querySelector('[data-action="start"]').addEventListener('click', onStart);
   overlay.querySelector('[data-action="again"]').addEventListener('click', onStart);
   overlay.querySelector('[data-action="leave"]').addEventListener('click', onLeave);
   lobby.querySelector('[data-action="copy"]').addEventListener('click', copyInvite);
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let roomCode = '';
   let screen;
   let deadline;
   let goUntil;
+
+  function setRoomCode(code) {
+    roomCode = code;
+    for (const element of overlay.querySelectorAll('.room-code')) element.textContent = code;
+  }
 
   async function copyInvite() {
     const url = new URL(location.pathname, location.origin);
@@ -97,7 +107,7 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     const detail = connection.querySelector('.connection-detail');
     detail.textContent = reason;
     detail.hidden = !reason;
-    reload.hidden = !disconnected;
+    connectionActions.hidden = !disconnected;
     lobby.hidden = resultsPanel.hidden = countdown.hidden = panel.hidden = true;
     standings.hidden = true;
     roomReference.hidden = !roomCode;
@@ -132,12 +142,21 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     } else if (goUntil !== undefined && now < goUntil) {
       label = 'GO';
     }
-    if (countdown.textContent !== label) countdown.textContent = label;
+    if (countdown.textContent !== label) {
+      countdown.textContent = label;
+      countdown.classList.toggle('go', label === 'GO');
+      if (label && !reducedMotion.matches) {
+        countdown.animate([{ transform: 'scale(1.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }],
+          { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      }
+    }
     if (countdown.hidden !== !label) countdown.hidden = !label;
   }
 
   function showPlayers(players) {
-    setList(lobbyPlayers, players);
+    // Showing the empty seats tells the host at a glance how many more can join.
+    const open = Array.from({ length: Math.max(0, seats - players.length) }, () => ({ name: 'Open seat', value: '', open: true }));
+    setList(lobbyPlayers, [...players.map((player) => ({ ...player, value: player.local ? 'You' : '' })), ...open]);
   }
 
   function setRateLimited(limited) {
@@ -149,16 +168,23 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
 
   function showStandings(players) {
     const ordered = [...players].sort((a, b) => b.progress - a.progress);
-    setList(standings, ordered.map(({ name, progress, finished, rateLimited }) => ({
+    setList(standings, ordered.map(({ name, color, local, progress, finished, rateLimited }) => ({
       name,
+      color,
+      local,
+      progress,
       value: rateLimited ? 'Rate limited' : finished ? 'Finished' : `${Math.round(progress * 100)}%`,
     })));
   }
 
-  function showResults(results, localId) {
+  function showResults(results, localId, colorOf) {
+    const place = results.findIndex(({ id, finishTime }) => id === localId && finishTime !== null);
+    resultsPanel.querySelector('h2').textContent = place === -1 ? 'Race results' : `You ${placings[place]}`;
     resultRows.replaceChildren(...results.map(({ id, name, finishTime, netWpm, accuracy, rateLimited }, index) => {
       const row = document.createElement('tr');
-      if (id === localId) row.className = 'local-result';
+      row.classList.toggle('local-result', id === localId);
+      row.classList.toggle('winner', index === 0 && finishTime !== null);
+      row.style.setProperty('--driver', colorOf(id));
       const time = rateLimited ? 'Rate limited' : finishTime === null ? 'DNF' : `${(finishTime / 1000).toFixed(2)} s`;
       const rank = finishTime === null ? '—' : String(index + 1);
       for (const value of [rank, name, time, Math.round(netWpm), `${Math.round(accuracy * 100)}%`]) {
@@ -168,21 +194,25 @@ export function mountRaceStatus(panel, { roomCode, onStart, onLeave }) {
     }));
   }
 
-  return { showConnection, showScreen, updateClock, showPlayers, showStandings, showResults, setRateLimited };
+  return { setRoomCode, showConnection, showScreen, updateClock, showPlayers, showStandings, showResults, setRateLimited };
 }
 
 function setList(list, rows) {
   // Snapshots arrive frequently, so keep unchanged driver labels in place.
   while (list.childElementCount > rows.length) list.lastElementChild.remove();
-  rows.forEach(({ name, value }, index) => {
+  rows.forEach(({ name, value, color, progress = 0, local = false, open = false }, index) => {
     let row = list.children[index];
     if (!row) {
       row = document.createElement('li');
       row.append(document.createElement('span'));
-      if (value !== undefined) row.append(document.createElement('strong'));
+      row.append(document.createElement('strong'));
       list.append(row);
     }
     if (row.firstChild.textContent !== name) row.firstChild.textContent = name;
-    if (value !== undefined && row.lastChild.textContent !== value) row.lastChild.textContent = value;
+    if (row.lastChild.textContent !== value) row.lastChild.textContent = value;
+    row.classList.toggle('local', local);
+    row.classList.toggle('open-seat', open);
+    row.style.setProperty('--driver', color ?? 'transparent');
+    row.style.setProperty('--progress', progress);
   });
 }
