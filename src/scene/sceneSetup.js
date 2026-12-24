@@ -10,6 +10,7 @@ import { tuning } from './tuning.js';
 
 const shadowReach = 22;
 const pixelBudget = 1_400_000;
+const dashboardShift = 0.07;
 
 function createSun() {
   const sun = new THREE.DirectionalLight();
@@ -65,7 +66,8 @@ export function setupScene(canvas) {
 
     // Match the camera to the viewport to keep objects in proportion.
     camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    // Slide the picture up so the dashboard at the bottom doesn't hide the car.
+    camera.setViewOffset(width, height, 0, height * dashboardShift, width, height);
 
     // Spend extra sharpness only while the window is small enough to afford it, so
     // going full screen doesn't slow the game down. CSS controls the display size.

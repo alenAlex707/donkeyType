@@ -4,13 +4,13 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 **[Play Donkeytype](https://donkeytype-fawn.vercel.app/)**
 
-![Rally car sliding through a gravel corner at dusk behind its translucent ghost, with the passage, stage map, and speed readout on screen](docs/screenshots/solo-race.jpg)
+![Rally car sliding through a gravel corner at dusk above a black and amber dashboard showing the passage, typing stats, and speed](docs/screenshots/solo-race.jpg)
 
 [How to play](#how-to-play) · [How it works](#how-it-works) · [Stack and hosting](#stack-and-hosting) · [Tests](#tests)
 
 ## How to play
 
-Type the passage shown above the track. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
+Type the passage shown on the dashboard at the bottom of the screen. The panel around it shows net words per minute, accuracy, and stage progress. The dash shows your speed, and its row of shift lights fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
 
 ### Solo and ghost runs
 
@@ -34,7 +34,7 @@ Six seconds of typing without a mistake fires nitro. It lasts until you make a t
 3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and stage.
 4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** for a new passage and stage.
 
-![Night race with rally cars sliding through a corner and live standings for five drivers on the left](docs/screenshots/multiplayer-race.jpg)
+![Night race with rally cars sliding through a corner and live standings for five drivers at the top left](docs/screenshots/multiplayer-race.jpg)
 
 | Room lobby | Race results |
 | --- | --- |
@@ -82,7 +82,7 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
-| [Google Fonts](https://fonts.google.com/) | Serves Archivo for the interface and JetBrains Mono for the passage. System fonts take over if it is unreachable. |
+| [Google Fonts](https://fonts.google.com/) | Serves Chakra Petch for the interface and IBM Plex Mono for the passage. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves your name, solo personal bests, and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 
