@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { getTrackPoint, roadWidth, seededRandom } from './circuit.js';
+import { getTrackPoint, roadWidth } from './circuit.js';
+import { instance } from './placement.js';
 
 function atTrack(circuit, progress, offset = 0) {
   const { position, tangent } = getTrackPoint(circuit, progress);
@@ -18,84 +19,119 @@ function addBox(group, material, width, height, length, x, y, z) {
 }
 
 function gridProgress(circuit, distance) {
-  // Keep the start structures on the straight when a layout turns early.
+  // Keep the start arch on the straight when a layout turns early.
   return Math.min(distance, circuit.curves[0].getLength() * 0.78) / circuit.getLength();
 }
 
-export function createBarriers(samples, offset) {
-  const height = 0.62;
-  const blocks = 8; // Samples per painted block.
-  const colors = [0xe2ddd5, 0xe2ddd5, 0xc8342a].map((color) => new THREE.Color(color));
-  const cap = new THREE.Color(0x3a4152);
+export function createStageTape(samples, offset) {
+  const postEvery = 8;
+  const colors = [0xf4efe6, 0xd8322a].map((color) => new THREE.Color(color));
   const positions = [];
   const shades = [];
+  const posts = [];
 
-  function edge({ position, tangent }, distance, y) {
-    return [position.x - tangent.z * distance, y, position.z + tangent.x * distance];
-  }
-
-  // Joining each cross-section to the next leaves no gaps on the outside of bends.
-  const outer = offset + Math.sign(offset) * 0.22;
-  const profile = [[offset, 0], [offset, height], [outer, height], [outer, 0]];
-  samples.forEach((sample, i) => {
+  samples.forEach(({ position, tangent }, i) => {
     const next = samples[(i + 1) % samples.length];
-    for (let side = 0; side < 3; side++) {
-      const [a, b] = [profile[side], profile[side + 1]];
-      const corners = [edge(sample, ...a), edge(sample, ...b), edge(next, ...a), edge(next, ...b)];
-      const color = side === 1 ? cap : colors[Math.floor(i / blocks) % colors.length];
-      for (const corner of [0, 1, 2, 1, 3, 2]) {
-        positions.push(...corners[corner]);
-        shades.push(color.r, color.g, color.b);
-      }
+    const color = colors[Math.floor(i / 2) % 2];
+
+    function corner(sample, step, y) {
+      // Tape sags between its posts, which reads as cloth instead of a rail.
+      const sag = 0.1 * Math.sin(Math.PI * ((i % postEvery) + step) / postEvery);
+      positions.push(sample.position.x - sample.tangent.z * offset, y - sag, sample.position.z + sample.tangent.x * offset);
+      shades.push(color.r, color.g, color.b);
+    }
+    const here = { position, tangent };
+    corner(here, 0, 0.72);
+    corner(here, 0, 0.84);
+    corner(next, 1, 0.72);
+    corner(here, 0, 0.84);
+    corner(next, 1, 0.84);
+    corner(next, 1, 0.72);
+
+    if (i % postEvery === 0) {
+      posts.push(new THREE.Matrix4().makeTranslation(
+        position.x - tangent.z * offset, 0.46, position.z + tangent.x * offset));
     }
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
   geometry.computeVertexNormals();
-  const wall = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: 0.75, side: THREE.DoubleSide,
-  }));
-  wall.castShadow = wall.receiveShadow = true;
-  return wall;
+  const tape = new THREE.Group();
+  tape.add(
+    new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.6, side: THREE.DoubleSide,
+    })),
+    instance(new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6),
+      new THREE.MeshStandardMaterial({ color: 0x7a5a3f, roughness: 0.95 }), posts),
+  );
+  return tape;
 }
 
-export function createStartingGrid(circuit) {
-  const grid = atTrack(circuit, 0);
-  const white = new THREE.MeshStandardMaterial({ color: 0xf7f2e6 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x1e242d });
-  const whiteSquare = roadWidth / 21;
-  for (let column = 0; column < 20; column++) {
-    for (let row = 0; row < 2; row++) {
-      addBox(grid, (column + row) % 2 ? white : black, whiteSquare, 0.01, 0.19,
-        (column - 9.5) * whiteSquare, 0.018, row * 0.19 - 0.095);
-    }
+function createBanner(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 128;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#e4261f';
+  context.fillRect(0, 0, 1024, 128);
+  context.fillStyle = '#fff4e2';
+  context.font = 'italic 900 96px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('DONKEYTYPE RALLY', 512, 70, 900);
+  // Checks at both ends mark the finish as well as the start.
+  for (let i = 0; i < 16; i++) {
+    context.fillStyle = (i + Math.floor(i / 4)) % 2 ? '#17151c' : '#fff';
+    context.fillRect(Math.floor(i / 4) * 16, (i % 4) * 32, 16, 32);
+    context.fillRect(1008 - Math.floor(i / 4) * 16, (i % 4) * 32, 16, 32);
   }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map, roughness: 0.6 }));
+}
 
-  const gantry = atTrack(circuit, gridProgress(circuit, 15));
-  const structure = new THREE.MeshStandardMaterial({ color: 0x333f4b, metalness: 0.28, roughness: 0.49 });
+export function createStartArch(circuit) {
+  const line = atTrack(circuit, 0);
+  addBox(line, new THREE.MeshStandardMaterial({ color: 0xf7f2e6 }), roadWidth * 0.96, 0.012, 0.3, 0, 0.018, 0);
+
+  const arch = atTrack(circuit, gridProgress(circuit, 15));
+  const fabric = new THREE.MeshStandardMaterial({ color: 0xe4261f, roughness: 0.55 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1e1c26 });
   const lamp = new THREE.MeshStandardMaterial({ color: 0x303741, emissive: 0x111923 });
-  const trackEdge = roadWidth / 2 + 0.7;
+  const trackEdge = roadWidth / 2 + 0.75;
+  // Fat tubes with rounded ends look like the inflatable arches used at rally starts.
   for (const side of [-1, 1]) {
-    addBox(gantry, structure, 0.22, 2.55, 0.35, side * trackEdge, 1.27, 0);
-    addBox(gantry, structure, 0.75, 0.22, 0.75, side * trackEdge, 0.11, 0);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 2.7, 6, 18), fabric);
+    leg.position.set(side * trackEdge, 1.6, 0);
+    leg.castShadow = true;
+    arch.add(leg);
   }
-  addBox(gantry, structure, trackEdge * 2 + 0.22, 0.48, 0.49, 0, 2.55, 0);
-  addBox(gantry, white, trackEdge * 2, 0.055, 0.025, 0, 2.71, -0.254);
-  addBox(gantry, black, 2.62, 0.35, 0.09, 0, 2.51, -0.257);
+  const beam = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, trackEdge * 2, 6, 18), fabric);
+  beam.rotation.z = Math.PI / 2;
+  beam.position.y = 3.2;
+  beam.castShadow = true;
+  const banner = createBanner(trackEdge * 1.75, 0.74);
+  // Cars approach from behind the arch, so the text has to face backwards.
+  banner.rotation.y = Math.PI;
+  banner.position.set(0, 3.2, -0.44);
+  arch.add(beam, banner);
+
+  addBox(arch, dark, 2.5, 0.36, 0.12, 0, 2.58, -0.3);
   const lights = new THREE.Group();
   lights.name = 'Start lights';
   for (let i = -2; i <= 2; i++) {
-    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.112, 12, 8), lamp);
-    lens.position.set(i * 0.39, 2.50, -0.31);
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 8), lamp);
+    lens.position.set(i * 0.42, 2.58, -0.37);
     lens.scale.z = 0.49;
     lights.add(lens);
   }
-  gantry.add(lights);
+  arch.add(lights);
 
-  const course = new THREE.Group();
-  course.add(grid, gantry);
-  return course;
+  const start = new THREE.Group();
+  start.add(line, arch);
+  return start;
 }
 
 export function setGridSignal(track, status) {
@@ -106,48 +142,6 @@ export function setGridSignal(track, status) {
   material.emissive.setHex(color);
   // Lit lamps go past full brightness so the bloom pass gives them a halo.
   material.emissiveIntensity = status === 'countdown' || status === 'racing' ? 1.7 : 0.4;
-}
-
-function createCrowd() {
-  const rows = 6;
-  const seatsPerRow = 52;
-  const fan = new THREE.CapsuleGeometry(0.12, 0.26, 3, 8);
-  const crowd = new THREE.InstancedMesh(fan, new THREE.MeshStandardMaterial({ roughness: 0.9 }), rows * seatsPerRow);
-  const shirts = [0xe4513f, 0xf3e9d8, 0x4d86c6, 0xf2bd3d, 0x5c4b78, 0x66a585].map((color) => new THREE.Color(color));
-  const random = seededRandom(11);
-  const matrix = new THREE.Matrix4();
-  for (let i = 0; i < crowd.count; i++) {
-    const row = Math.floor(i / seatsPerRow);
-    const z = ((i % seatsPerRow) / (seatsPerRow - 1) - 0.5) * 18.2 + (random() - 0.5) * 0.14;
-    matrix.makeTranslation(-1.2 + row * -0.46, 0.72 + row * 0.31 + random() * 0.09, z);
-    // Shrinking a fan to nothing leaves an empty seat.
-    if (random() < 0.14) matrix.scale(new THREE.Vector3(0, 0, 0));
-    crowd.setMatrixAt(i, matrix);
-    crowd.setColorAt(i, shirts[Math.floor(random() * shirts.length)]);
-  }
-  return crowd;
-}
-
-export function createGrandstand(circuit) {
-  const stand = atTrack(circuit, gridProgress(circuit, 14), roadWidth / 2 + 6.9);
-  const metal = new THREE.MeshStandardMaterial({ color: 0x536373, metalness: 0.32 });
-  const foundation = new THREE.MeshStandardMaterial({ color: 0x788894 });
-  const seats = [0x24364b, 0x9f302b, 0xdbd8cc].map((color) => new THREE.MeshStandardMaterial({ color }));
-  for (let row = 0; row < 6; row++) {
-    const y = 0.33 + row * 0.31;
-    const x = -1.2 + row * -0.46;
-    addBox(stand, foundation, 0.47, y, 19, x, y / 2, 0);
-    for (let block = -2; block <= 2; block++) {
-      addBox(stand, seats[(row + block + 3) % seats.length], 0.27, 0.15, 3.25, x, y + 0.10, block * 3.7);
-    }
-  }
-
-  for (const z of [-8.7, -4.35, 0, 4.35, 8.7]) {
-    addBox(stand, metal, 0.13, 3.45, 0.15, -3.7, 1.725, z);
-  }
-  addBox(stand, metal, 3.22, 0.13, 19.7, -2.4, 3.52, 0).rotation.z = -0.10;
-  stand.add(createCrowd());
-  return stand;
 }
 
 export function createHills() {

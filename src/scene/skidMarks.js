@@ -4,13 +4,13 @@ const capacity = 360;
 const halfWidth = 0.13;
 const spacing = 0.22;
 
-// Tyre marks are flat strips in one fixed buffer. The oldest strip is reused first.
+// Slides carve ruts in the gravel, drawn as flat strips in one fixed buffer. The oldest strip is reused first.
 export function createSkidMarks(wheelCount) {
   const positions = new Float32Array(capacity * 18);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
-    color: 0x0a090d, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x2e2014, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide,
   }));
   mesh.frustumCulled = false;
   const trails = Array.from({ length: wheelCount }, () => null);

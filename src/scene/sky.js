@@ -63,7 +63,10 @@ export function createSky() {
   const material = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), material);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(300, 32, 20), material);
+  // Drawing the sky last skips its clouds wherever something already covers them.
+  sky.renderOrder = 1;
+  return sky;
 }
 
 export function paintSky(sky, daylight) {

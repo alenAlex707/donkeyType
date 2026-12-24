@@ -44,6 +44,8 @@ export function createParticles() {
   });
   const points = new THREE.Points(geometry, material);
   points.frustumCulled = false;
+  // Dust hangs above the ruts and light pools on the road, so draw it after them.
+  points.renderOrder = 2;
   const drawSize = new THREE.Vector2();
   points.onBeforeRender = (renderer) => {
     material.uniforms.viewportHeight.value = renderer.getDrawingBufferSize(drawSize).y;
@@ -66,10 +68,12 @@ export function createParticles() {
       particle.velocity.multiplyScalar(Math.exp(-particle.drag * delta));
       particle.velocity.y -= particle.gravity * delta;
       positions[i * 3] += particle.velocity.x * delta;
-      positions[i * 3 + 1] = Math.max(0.03, positions[i * 3 + 1] + particle.velocity.y * delta);
       positions[i * 3 + 2] += particle.velocity.z * delta;
       tints[i * 4 + 3] = particle.alpha * remaining;
-      sizes[i] = particle.life === 0 ? 0 : particle.size + particle.growth * (1 - remaining);
+      const size = particle.size + particle.growth * (1 - remaining);
+      sizes[i] = particle.life === 0 ? 0 : size;
+      // Lift a cloud as it grows, or the ground slices off its lower half.
+      positions[i * 3 + 1] = Math.max(size * 0.32, positions[i * 3 + 1] + particle.velocity.y * delta);
     }
     for (const name of ['position', 'tint', 'size']) geometry.getAttribute(name).needsUpdate = true;
   }

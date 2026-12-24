@@ -17,7 +17,7 @@ export function mountSoloResults() {
     const isBest = !previousBest || run.duration < previousBest.duration;
     card.classList.toggle('best', isBest);
     card.innerHTML = `
-      <h2>${isBest ? 'New best lap' : 'Lap complete'}</h2>
+      <h2>${isBest ? 'New stage record' : 'Stage complete'}</h2>
       <p>${comparison(run, previousBest)}</p>
       <dl>
         <div><dt>Time</dt><dd>${(run.duration / 1000).toFixed(2)} s</dd></div>

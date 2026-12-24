@@ -1,7 +1,7 @@
 export function mountCircuitHud() {
   const panel = document.createElement('aside');
   panel.className = 'circuit-hud';
-  panel.innerHTML = '<canvas width="344" height="204" role="img" aria-label="Circuit and your position"></canvas>';
+  panel.innerHTML = '<canvas width="344" height="204" role="img" aria-label="Stage map and your position"></canvas>';
   document.querySelector('.dashboard').append(panel);
 
   const canvas = panel.querySelector('canvas');

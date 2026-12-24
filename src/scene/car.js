@@ -1,31 +1,63 @@
 import * as THREE from 'three';
 import { getTrackPoint } from './circuit.js';
+import { mergeMeshes } from './mergeMeshes.js';
 
 const up = new THREE.Vector3(0, 1, 0);
 const sideways = new THREE.Vector3();
 
-function taperedBody(sections) {
-  const vertices = [];
-  const indices = [];
-  for (const [z, width, bottom, top] of sections) {
-    const shoulder = (top + bottom) / 2;
-    vertices.push(-width, bottom, z, width, bottom, z, width, shoulder, z,
-      width * 0.69, top, z, -width * 0.69, top, z, -width, shoulder, z);
+const axles = [-0.95, 0.95];
+const wheelRadius = 0.34;
+
+function createBodyShell() {
+  // Draw the side of the car, with an arch over each wheel, then stretch it across the width.
+  const side = new THREE.Shape();
+  side.moveTo(1.44, 0.24);
+  side.lineTo(1.5, 0.52);
+  side.lineTo(1.4, 0.65);
+  side.lineTo(0.62, 0.79);
+  side.lineTo(-1.36, 0.83);
+  side.lineTo(-1.5, 0.72);
+  side.lineTo(-1.45, 0.24);
+  for (const axle of axles) {
+    side.lineTo(axle - 0.41, 0.24);
+    side.absarc(axle, 0.33, 0.41, Math.PI, 0, true);
+    side.lineTo(axle + 0.41, 0.24);
   }
-  for (let ring = 0; ring < sections.length - 1; ring++) {
-    for (let side = 0; side < 6; side++) {
-      const a = ring * 6 + side;
-      const b = ring * 6 + (side + 1) % 6;
-      indices.push(a, b, a + 6, b, b + 6, a + 6);
-    }
+  const width = 1.36;
+  return new THREE.ExtrudeGeometry(side, {
+    depth: width, bevelThickness: 0.06, bevelSize: 0.05, bevelSegments: 3, curveSegments: 14,
+  }).rotateY(-Math.PI / 2).translate(width / 2, 0, 0);
+}
+
+function createCabin() {
+  const cabin = new THREE.BoxGeometry(1.32, 0.44, 1.95);
+  const positions = cabin.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    if (positions.getY(i) < 0) continue;
+    // Pull in the top edge to slope the windscreen, the side glass and the rear hatch.
+    const front = positions.getZ(i) > 0;
+    positions.setX(i, positions.getX(i) * 0.8);
+    positions.setZ(i, positions.getZ(i) + (front ? -0.55 : 0.2));
   }
-  const last = (sections.length - 1) * 6;
-  for (let side = 1; side < 5; side++) indices.push(0, side + 1, side, last, last + side, last + side + 1);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
+  cabin.computeVertexNormals();
+  return cabin;
+}
+
+function createDoorNumber(background) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 96;
+  const context = canvas.getContext('2d');
+  context.fillStyle = background;
+  context.fillRect(0, 0, 128, 96);
+  context.fillStyle = '#17151c';
+  context.font = 'italic 900 84px system-ui, sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('42', 62, 52);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 
 function createContactShadow() {
@@ -39,7 +71,7 @@ function createContactShadow() {
   context.fillRect(0, 0, 64, 64);
 
   // The sun's shadow falls to one side, so a soft patch keeps the car grounded.
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 4.1), new THREE.MeshBasicMaterial({
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 4.2), new THREE.MeshBasicMaterial({
     map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false,
   }));
   shadow.position.y = 0.014;
@@ -47,38 +79,39 @@ function createContactShadow() {
   return shadow;
 }
 
-function createWheel({ radius, thickness, side, rubber, rims, carbon, stripe }) {
+function createWheel({ side, rubber, rims, carbon }) {
   // The outer group steers and the inner one rolls, so the two rotations stay independent.
   const steering = new THREE.Group();
   const rolling = new THREE.Group();
   steering.add(rolling);
+  const radius = wheelRadius;
+  const thickness = 0.25;
 
-  function disc(geometry, material, x) {
-    const mesh = new THREE.Mesh(geometry, material);
+  function disc(size, depth, material, x) {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(size, size, depth, 26), material);
     mesh.rotation.z = Math.PI / 2;
     mesh.position.x = x;
     rolling.add(mesh);
   }
 
   const face = side * thickness / 2;
-  disc(new THREE.CylinderGeometry(radius, radius, thickness, 28), rubber, 0);
-  disc(new THREE.CylinderGeometry(radius * 0.86, radius * 0.86, 0.012, 28), stripe, face);
-  disc(new THREE.CylinderGeometry(radius * 0.77, radius * 0.77, 0.018, 28), rubber, face);
-  disc(new THREE.CylinderGeometry(radius * 0.59, radius * 0.59, 0.026, 20), carbon, face);
-  disc(new THREE.CylinderGeometry(radius * 0.17, radius * 0.17, 0.06, 12), stripe, face);
+  disc(radius, thickness, rubber, 0);
+  disc(radius * 0.7, 0.014, carbon, face);
+  disc(radius * 0.2, 0.05, rims, face);
   // Spokes make the rolling visible. A plain disc looks the same at every angle.
-  for (let spoke = 0; spoke < 3; spoke++) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.044, radius * 1.14, radius * 0.13), rims);
+  for (let spoke = 0; spoke < 4; spoke++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, radius * 1.36, radius * 0.15), rims);
     bar.position.x = face;
-    bar.rotation.x = spoke * Math.PI / 3;
+    bar.rotation.x = spoke * Math.PI / 4;
     rolling.add(bar);
   }
+  mergeMeshes(rolling);
   return { steering, rolling, radius };
 }
 
 export function createCar({ color = 0xe4261f, ghost = false } = {}) {
   const car = new THREE.Group();
-  car.name = ghost ? 'Ghost car' : 'Open-wheel racer';
+  car.name = ghost ? 'Ghost car' : 'Rally car';
   // The chassis leans on its own while the wheels stay planted on the road.
   const chassis = new THREE.Group();
   const wheels = [];
@@ -95,8 +128,9 @@ export function createCar({ color = 0xe4261f, ghost = false } = {}) {
   const carbon = new THREE.MeshStandardMaterial({ color: ghost ? 0x3d8ca9 : 0x181f2b, roughness: 0.5, ...translucency });
   const accent = new THREE.MeshStandardMaterial({ color: ghost ? 0x89dfff : 0xf9edd9, roughness: 0.4, ...translucency });
   const rubber = new THREE.MeshStandardMaterial({ color: ghost ? 0x315b73 : 0x15161c, roughness: 0.9, ...translucency });
-  const rims = new THREE.MeshStandardMaterial({ color: 0xb4bcc8, metalness: 0.8, roughness: 0.28, ...translucency });
-  const stripe = new THREE.MeshStandardMaterial({ color: ghost ? 0x89dfff : 0xf4c430, roughness: 0.7, ...translucency });
+  const rims = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, metalness: 0.1, roughness: 0.4, ...translucency });
+  const glass = new THREE.MeshStandardMaterial({ color: ghost ? 0x2f7f9f : 0x10131c, roughness: 0.12, metalness: 0.4, ...translucency });
+  const flap = new THREE.MeshStandardMaterial({ color: ghost ? 0x89dfff : 0xf4c430, roughness: 0.8, ...translucency });
 
   function add(geometry, material, x, y, z) {
     const mesh = new THREE.Mesh(geometry, material);
@@ -109,48 +143,58 @@ export function createCar({ color = 0xe4261f, ghost = false } = {}) {
     return add(new THREE.BoxGeometry(width, height, depth), material, x, y, z);
   }
 
-  add(taperedBody([[-1.43, 0.23, 0.12, 0.35], [-0.75, 0.53, 0.11, 0.55],
-    [-0.22, 0.58, 0.11, 0.49], [0.27, 0.34, 0.15, 0.43], [1.55, 0.13, 0.19, 0.27]]), paint, 0, 0, 0);
-  plate(carbon, 1.22, 0.07, 1.48, 0, 0.13, -0.32);
-  plate(accent, 0.14, 0.018, 0.62, 0, 0.41, 0.42).rotation.x = 0.14;
+  add(createBodyShell(), paint, 0, 0, 0);
+  // Fill the space between the wheels so daylight doesn't show through the arches.
+  plate(carbon, 1, 0.42, 2.7, 0, 0.42, 0);
+  add(createCabin(), glass, 0, 1.03, -0.27);
+  plate(paint, 1.07, 0.05, 1.22, 0, 1.26, -0.44);
+  plate(accent, 0.36, 0.014, 1.2, 0, 1.29, -0.44);
+  plate(accent, 0.36, 0.02, 0.76, 0, 0.775, 1.01).rotation.x = 0.177;
+  plate(carbon, 0.34, 0.1, 0.3, 0, 1.33, -0.1);
 
-  // A raised airbox and fin draw the eye from the helmet back to the rear wing.
-  add(taperedBody([[-1.3, 0.03, 0.35, 0.56], [-0.86, 0.06, 0.4, 0.68], [-0.5, 0.1, 0.42, 0.75]]), paint, 0, 0, 0);
-  plate(carbon, 0.13, 0.1, 0.02, 0, 0.67, -0.49);
+  // Rally cars carry a tall wing and a pod of extra lamps on the hood.
+  plate(paint, 1.42, 0.05, 0.36, 0, 1.36, -1.42);
+  plate(accent, 1.42, 0.09, 0.03, 0, 1.4, -1.6);
+  plate(carbon, 1.5, 0.11, 0.12, 0, 0.3, 1.5);
+  plate(carbon, 1.4, 0.11, 0.1, 0, 0.32, -1.5);
 
-  // The low nose, exposed wheels and two wing assemblies establish the silhouette.
-  plate(carbon, 1.76, 0.065, 0.33, 0, 0.18, 1.5);
-  plate(paint, 1.67, 0.06, 0.19, 0, 0.25, 1.56);
-  plate(carbon, 0.22, 0.36, 0.29, 0, 0.42, -1.4);
-  plate(paint, 1.48, 0.065, 0.27, 0, 0.71, -1.46);
-  plate(accent, 1.39, 0.035, 0.17, 0, 0.78, -1.48);
-  // Brightness above 1 lets the rear light glow through the bloom pass.
-  const rearLight = new THREE.Color(ghost ? 0x79ddff : 0xff2a22).multiplyScalar(ghost ? 1 : 3);
-  plate(new THREE.MeshBasicMaterial({ color: rearLight, ...translucency }), 0.13, 0.08, 0.035, 0, 0.31, -1.56);
+  // Brightness above 1 lets the lamps glow through the bloom pass.
+  function lampMaterial(color, strength) {
+    return new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(ghost ? 1 : strength), ...translucency });
+  }
+  const headlamp = lampMaterial(ghost ? 0x9be8ff : 0xfff2d2, 1.5);
+  const taillight = lampMaterial(ghost ? 0x79ddff : 0xff1410, 1.15);
+  const door = new THREE.MeshStandardMaterial({ map: createDoorNumber(ghost ? '#89dfff' : '#fff4e2'), ...translucency });
+  for (const x of [-0.42, -0.14, 0.14, 0.42]) {
+    add(new THREE.CylinderGeometry(0.12, 0.09, 0.13, 16), carbon, x, 0.77, 1.4).rotation.x = Math.PI / 2;
+    add(new THREE.CircleGeometry(0.1, 16), headlamp, x, 0.77, 1.468);
+  }
 
   for (const side of [-1, 1]) {
-    plate(carbon, 0.08, 0.19, 0.39, side * 0.84, 0.24, 1.5);
-    plate(carbon, 0.075, 0.27, 0.31, side * 0.72, 0.66, -1.46);
-    plate(accent, 0.12, 0.027, 0.64, side * 0.39, 0.50, -0.39).rotation.x = -0.10;
-    plate(carbon, 1.51, 0.055, 0.08, 0, 0.29, side * 0.99);
-    for (const z of [-1.01, 0.96]) {
-      const rear = z < 0;
-      const radius = rear ? 0.34 : 0.30;
-      const wheel = createWheel({ radius, thickness: rear ? 0.31 : 0.24, side, rubber, rims, carbon, stripe });
-      wheel.steering.position.set(side * 0.77, radius, z);
-      wheel.steers = !rear;
+    plate(headlamp, 0.3, 0.13, 0.05, side * 0.53, 0.55, 1.54);
+    plate(taillight, 0.26, 0.14, 0.05, side * 0.55, 0.66, -1.54);
+    plate(carbon, 0.05, 0.36, 0.42, side * 0.7, 1.24, -1.42);
+    plate(carbon, 0.07, 0.4, 0.12, side * 0.36, 1.16, -1.36);
+    plate(carbon, 0.1, 0.09, 0.09, side * 0.24, 0.3, -1.56);
+    plate(paint, 0.16, 0.11, 0.08, side * 0.76, 0.94, 0.42);
+    // The side glass leans inwards, so its pillars have to lean with it.
+    for (const [z, depth] of [[-0.2, 0.09], [-0.88, 0.2]]) {
+      plate(paint, 0.03, 0.45, depth, side * 0.6, 1.03, z).rotation.z = side * 0.29;
+    }
+    const number = add(new THREE.PlaneGeometry(0.46, 0.34), door, side * 0.752, 0.56, -0.02);
+    number.rotation.y = side * Math.PI / 2;
+
+    for (const z of axles) {
+      const wheel = createWheel({ side, rubber, rims, carbon });
+      wheel.steering.position.set(side * 0.68, wheelRadius, z);
+      wheel.steers = z > 0;
       wheels.push(wheel);
       body.add(wheel.steering);
+      plate(flap, 0.25, 0.27, 0.025, side * 0.66, 0.24, z - 0.45);
     }
   }
 
-  plate(carbon, 0.43, 0.12, 0.47, 0, 0.5, -0.27);
-  add(new THREE.SphereGeometry(0.15, 20, 14), accent, 0, 0.62, -0.31);
-  const halo = add(new THREE.TorusGeometry(0.23, 0.024, 8, 24), carbon, 0, 0.68, -0.24);
-  halo.rotation.x = Math.PI / 2;
-  halo.scale.set(0.87, 1.34, 1);
-  plate(carbon, 0.042, 0.19, 0.045, 0, 0.59, 0.055);
-
+  mergeMeshes(chassis);
   if (!ghost) {
     car.traverse((object) => { object.castShadow = object.isMesh === true; });
     body.add(createContactShadow());

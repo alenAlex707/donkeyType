@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { slideAngle } from './carMotion.js';
+import { createGlowTexture } from './glowTexture.js';
 import { createParticles } from './particles.js';
 import { createSkidMarks } from './skidMarks.js';
 
-const smoke = { color: new THREE.Color(0xd9c4bb), size: 0.35, growth: 1.5, life: 0.9, alpha: 0.13, drag: 1.6, gravity: -0.5 };
+const dustColor = new THREE.Color(0xf3dcbb);
+const dust = { color: new THREE.Color(), size: 0.8, growth: 2.6, life: 1.3, alpha: 0.6, drag: 1.5, gravity: -0.35 };
 const spark = { color: new THREE.Color(5, 2, 0.5), size: 0.055, life: 0.45, gravity: 9 };
 const confettiColors = [0xff5a4d, 0xffc93c, 0x4dd6ff, 0xb18cff, 0xf7f3ea].map((color) => new THREE.Color(color));
-const rearWheels = [[-0.77, 0.08, -1.1], [0.77, 0.08, -1.1]];
+const rearWheels = [[-0.68, 0.1, -1.15], [0.68, 0.1, -1.15]];
 const spread = THREE.MathUtils.randFloatSpread;
 
 function createFlame(radius, length, color) {
@@ -38,25 +40,31 @@ export function createCarEffects(scene, car) {
   for (const side of [-1, 1]) {
     const flame = new THREE.Group();
     flame.add(createFlame(0.15, 1.5, new THREE.Color(0.05, 0.35, 2)), createFlame(0.08, 0.8, new THREE.Color(0.7, 1.1, 1.5)));
-    flame.position.set(side * 0.24, 0.36, -1.5);
+    flame.position.set(side * 0.24, 0.3, -1.58);
     flames.add(flame);
   }
+  // The light stays in the scene at zero strength because adding one recompiles shaders.
   const glow = new THREE.PointLight(0x4aa8ff, 0, 9);
   glow.position.set(0, 0.7, -2.3);
-  // The light stays in the scene at zero strength because adding one recompiles shaders.
-  body.add(flames, glow);
+  // Real headlights would relight every surface, so lay a beam on the road instead.
+  const beam = new THREE.Mesh(new THREE.PlaneGeometry(6, 13), new THREE.MeshBasicMaterial({
+    map: createGlowTexture(), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
+  }));
+  beam.rotation.x = -Math.PI / 2;
+  beam.position.set(0, 0.04, 7.2);
+  body.add(flames, glow, beam);
 
   const position = new THREE.Vector3();
   const velocity = new THREE.Vector3();
   let elapsed = 0;
-  let smokeDue = 0;
+  let dustDue = 0;
   let sparksDue = 0;
   let wasBoosting = false;
 
   function puff(count) {
     for (let i = 0; i < count; i++) {
       body.localToWorld(position.set(...rearWheels[i % 2]));
-      particles.emit(position, velocity.set(spread(1.6), 0.5 + Math.random() * 0.6, spread(1.6)), smoke);
+      particles.emit(position, velocity.set(spread(1.6), 0.5 + Math.random() * 0.6, spread(1.6)), dust);
     }
   }
 
@@ -83,11 +91,11 @@ export function createCarEffects(scene, car) {
     const sliding = Math.abs(drift) > slideAngle && speed > 2.5;
     rearWheels.forEach((wheel, i) => skidMarks.mark(i, body.localToWorld(position.set(...wheel)), sliding));
     // Carry fractions over so emission matches elapsed time, not the number of frames.
-    smokeDue += sliding ? delta * 260 * Math.abs(drift) : 0;
+    dustDue += delta * (Math.min(1, speed / 12) * 55 + (sliding ? 130 * Math.abs(drift) : 0));
     sparksDue += speed > 2 ? delta * nitro * 34 : 0;
-    const puffs = Math.min(12, Math.floor(smokeDue));
+    const puffs = Math.min(12, Math.floor(dustDue));
     const sparks = Math.min(12, Math.floor(sparksDue));
-    smokeDue %= 1;
+    dustDue %= 1;
     sparksDue %= 1;
     puff(puffs);
     for (let i = 0; i < sparks; i++) scatterSpark();
@@ -104,10 +112,17 @@ export function createCarEffects(scene, car) {
     }
   }
 
+  function setDaylight({ lightPower, light, lamps }) {
+    // Particles ignore the scene's lights, so darken the dust by hand after sunset.
+    dust.color.copy(dustColor).multiply(light).multiplyScalar(Math.min(1, lightPower / 2.6) ** 1.5);
+    beam.material.color.setRGB(0.5 * lamps, 0.42 * lamps, 0.28 * lamps);
+    beam.visible = lamps > 0;
+  }
+
   function clear() {
     particles.clear();
     skidMarks.clear();
   }
 
-  return { update, celebrate, clear };
+  return { update, celebrate, setDaylight, clear };
 }
