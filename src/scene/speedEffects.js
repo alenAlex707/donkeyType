@@ -10,7 +10,7 @@ export function createSpeedEffects(camera) {
   let elapsed = 0;
   let shakeSample = -1;
 
-  function apply(progress, delta) {
+  function apply(progress, delta, nitro, reducedMotion) {
     if (progress === 0) {
       // A snap to the start should look stationary on the same frame.
       speed = 0;
@@ -22,14 +22,16 @@ export function createSpeedEffects(camera) {
     previousProgress = progress;
     elapsed += delta;
 
-    const fov = THREE.MathUtils.lerp(tuning.baseFov, tuning.maxFov, speed);
+    // Swinging the view is what causes motion sickness, so hold it still on request.
+    const fov = reducedMotion ? tuning.baseFov
+      : THREE.MathUtils.lerp(tuning.baseFov, tuning.maxFov, speed) + nitro * tuning.nitroFov;
     if (camera.fov !== fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
 
     unshakenPosition.copy(camera.position);
-    if (speed <= tuning.shakeThreshold) return;
+    if (reducedMotion || (speed <= tuning.shakeThreshold && nitro < 0.01)) return;
 
     // Sample shake at a fixed cadence so it doesn't buzz faster on faster displays.
     const sample = Math.floor(elapsed * tuning.shakeFrequency);
@@ -38,7 +40,8 @@ export function createSpeedEffects(camera) {
       shakeDirection.set(THREE.MathUtils.randFloatSpread(2), THREE.MathUtils.randFloatSpread(2));
     }
 
-    const strength = tuning.shakeStrength * (speed - tuning.shakeThreshold) / (1 - tuning.shakeThreshold);
+    const speedShake = Math.max(0, speed - tuning.shakeThreshold) / (1 - tuning.shakeThreshold);
+    const strength = tuning.shakeStrength * speedShake + tuning.nitroShake * nitro;
     camera.translateX(shakeDirection.x * strength);
     camera.translateY(shakeDirection.y * strength);
   }

@@ -14,7 +14,7 @@ const layouts = [
     [-51, -21], [-48, 3], [-23, 6], [13, 5], [13, 37], [-32, 37], [-48, 52], [-40, 76]],
 ];
 
-function seededRandom(seed) {
+export function seededRandom(seed) {
   let state = seed >>> 0;
   return () => {
     state = (state + 0x6d2b79f5) >>> 0;

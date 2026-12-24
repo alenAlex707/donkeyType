@@ -13,8 +13,9 @@ WebSocket server (server is the authority).
 ## Architecture rules
 1. The typing engine (`src/engine/`) and the 3D scene (`src/scene/`) are separate.
    - `src/scene/` never imports from `src/engine/`, and vice versa.
-   - They communicate only through `progress` (a number from 0 to 1), wired
-     together in `src/main.js`.
+   - They communicate only through `progress` and `nitro` (numbers from 0 to 1),
+     wired together in `src/main.js`. Nitro and drifting are visual only and
+     never change `progress`.
 2. The engine never imports Three.js.
 3. Input handling is decoupled from rendering: keystroke handlers record events
    with timestamps; the render loop only reads state.
@@ -28,6 +29,9 @@ WebSocket server (server is the authority).
 
 ## Server rules
 - Python code lives in `server/`.
+- Only the server creates rooms and room codes. Never open a room from a code
+  that a client supplies.
+- `server/passages.json` and `src/engine/passages.js` hold the same passages.
 - The server is authoritative. Clients send keystrokes only. The server stamps
   them with its own clock and never trusts client progress, timestamps, or WPM.
 - The Python engine must behave identically to `src/engine/typingEngine.js`.
@@ -84,4 +88,5 @@ owner's technical mentor and implementation agent.
 6a. Multiplayer server (done)
 6b. Client networking and opponent cars (done)
 6c. Lobby UI, countdown, and results (done)
-7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, and responsive race UI done)
+7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, responsive race UI, visual nitro and
+drifting, time-of-day lighting, server-issued room codes, and redesigned UI done)

@@ -28,7 +28,9 @@ export function roomUrl(room) {
 export function connect(url, handlers) {
   const socket = new WebSocket(url);
   const routes = new Map([
-    ['welcome', [handlers.onWelcome, (message) => typeof message.playerId === 'string']],
+    ['welcome', [handlers.onWelcome, ({ playerId, roomCode }) => (
+      typeof playerId === 'string' && typeof roomCode === 'string'
+    )]],
     ['roomState', [handlers.onRoomState, ({ status, players, passage, countdownMs, trackSeed }) => (
       statuses.includes(status) && Array.isArray(players) && players.every(isPlayer) &&
       (passage === null || (typeof passage?.id === 'string' && typeof passage.text === 'string')) &&

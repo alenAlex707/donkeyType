@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getTrackPoint, roadWidth } from './circuit.js';
+import { getTrackPoint, roadWidth, seededRandom } from './circuit.js';
 
 function atTrack(circuit, progress, offset = 0) {
   const { position, tangent } = getTrackPoint(circuit, progress);
@@ -12,6 +12,7 @@ function atTrack(circuit, progress, offset = 0) {
 function addBox(group, material, width, height, length, x, y, z) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), material);
   mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh);
   return mesh;
 }
@@ -21,21 +22,42 @@ function gridProgress(circuit, distance) {
   return Math.min(distance, circuit.curves[0].getLength() * 0.78) / circuit.getLength();
 }
 
-export function createBarriers(circuit) {
-  const count = 128;
-  const height = 0.57;
-  const step = circuit.getLength() / count;
-  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, height, step * 0.98),
-    new THREE.MeshStandardMaterial({ roughness: 0.8 }), count);
-  const colors = [0xd5d9d7, 0x707c83, 0x353e49, 0xc24537].map((color) => new THREE.Color(color));
-  for (let index = 0; index < count; index++) {
-    const frame = atTrack(circuit, index / count, roadWidth / 2 + 1.45);
-    frame.position.y = height / 2;
-    frame.updateMatrix();
-    walls.setMatrixAt(index, frame.matrix);
-    walls.setColorAt(index, colors[index % 9 === 0 ? 3 : Math.floor(index / 8) % 3]);
+export function createBarriers(samples, offset) {
+  const height = 0.62;
+  const blocks = 8; // Samples per painted block.
+  const colors = [0xe2ddd5, 0xe2ddd5, 0xc8342a].map((color) => new THREE.Color(color));
+  const cap = new THREE.Color(0x3a4152);
+  const positions = [];
+  const shades = [];
+
+  function edge({ position, tangent }, distance, y) {
+    return [position.x - tangent.z * distance, y, position.z + tangent.x * distance];
   }
-  return walls;
+
+  // Joining each cross-section to the next leaves no gaps on the outside of bends.
+  const outer = offset + Math.sign(offset) * 0.22;
+  const profile = [[offset, 0], [offset, height], [outer, height], [outer, 0]];
+  samples.forEach((sample, i) => {
+    const next = samples[(i + 1) % samples.length];
+    for (let side = 0; side < 3; side++) {
+      const [a, b] = [profile[side], profile[side + 1]];
+      const corners = [edge(sample, ...a), edge(sample, ...b), edge(next, ...a), edge(next, ...b)];
+      const color = side === 1 ? cap : colors[Math.floor(i / blocks) % colors.length];
+      for (const corner of [0, 1, 2, 1, 3, 2]) {
+        positions.push(...corners[corner]);
+        shades.push(color.r, color.g, color.b);
+      }
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+  geometry.computeVertexNormals();
+  const wall = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.75, side: THREE.DoubleSide,
+  }));
+  wall.castShadow = wall.receiveShadow = true;
+  return wall;
 }
 
 export function createStartingGrid(circuit) {
@@ -82,6 +104,28 @@ export function setGridSignal(track, status) {
   const material = lamps.children[0].material;
   material.color.setHex(color);
   material.emissive.setHex(color);
+  // Lit lamps go past full brightness so the bloom pass gives them a halo.
+  material.emissiveIntensity = status === 'countdown' || status === 'racing' ? 1.7 : 0.4;
+}
+
+function createCrowd() {
+  const rows = 6;
+  const seatsPerRow = 52;
+  const fan = new THREE.CapsuleGeometry(0.12, 0.26, 3, 8);
+  const crowd = new THREE.InstancedMesh(fan, new THREE.MeshStandardMaterial({ roughness: 0.9 }), rows * seatsPerRow);
+  const shirts = [0xe4513f, 0xf3e9d8, 0x4d86c6, 0xf2bd3d, 0x5c4b78, 0x66a585].map((color) => new THREE.Color(color));
+  const random = seededRandom(11);
+  const matrix = new THREE.Matrix4();
+  for (let i = 0; i < crowd.count; i++) {
+    const row = Math.floor(i / seatsPerRow);
+    const z = ((i % seatsPerRow) / (seatsPerRow - 1) - 0.5) * 18.2 + (random() - 0.5) * 0.14;
+    matrix.makeTranslation(-1.2 + row * -0.46, 0.72 + row * 0.31 + random() * 0.09, z);
+    // Shrinking a fan to nothing leaves an empty seat.
+    if (random() < 0.14) matrix.scale(new THREE.Vector3(0, 0, 0));
+    crowd.setMatrixAt(i, matrix);
+    crowd.setColorAt(i, shirts[Math.floor(random() * shirts.length)]);
+  }
+  return crowd;
 }
 
 export function createGrandstand(circuit) {
@@ -102,19 +146,20 @@ export function createGrandstand(circuit) {
     addBox(stand, metal, 0.13, 3.45, 0.15, -3.7, 1.725, z);
   }
   addBox(stand, metal, 3.22, 0.13, 19.7, -2.4, 3.52, 0).rotation.z = -0.10;
+  stand.add(createCrowd());
   return stand;
 }
 
 export function createHills() {
   const hills = new THREE.Group();
   const samples = 144;
-  for (const [radius, color, phase] of [[70, 0x456967, 1.3], [97, 0x637c89, 3.1]]) {
+  for (const [radius, color, phase] of [[78, 0x4d5f5c, 1.3], [104, 0x716a86, 3.1]]) {
     const positions = [];
     const indices = [];
     for (let i = 0; i <= samples; i++) {
       const angle = i * 2 * Math.PI / samples;
       const ridge = radius + 3 * Math.sin(angle * 9 + phase);
-      const y = 10 + 5.4 * Math.sin(angle * 7 + phase) + 2.5 * Math.cos(angle * 15) + 1.2 * Math.sin(angle * 23);
+      const y = 6.2 + 3.1 * Math.sin(angle * 7 + phase) + 1.6 * Math.cos(angle * 15) + 0.8 * Math.sin(angle * 23);
       for (const [distance, height] of [[ridge - 12, -0.14], [ridge - 6, y * 0.36], [ridge, y], [ridge + 12, -0.6]]) {
         positions.push(distance * Math.cos(angle), height, distance * Math.sin(angle));
       }
