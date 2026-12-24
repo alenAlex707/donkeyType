@@ -1,4 +1,5 @@
 import { advanceNitro, createNitro, getNitroCharge } from '../engine/nitro.js';
+import { countTypos } from '../engine/mistakes.js';
 import { createPassagePicker } from '../engine/passages.js';
 import {
   createEngine,
@@ -11,6 +12,8 @@ import {
 } from '../engine/typingEngine.js';
 import { changedRange, wordAt } from './passageDiff.js';
 import './typingView.css';
+
+const confirmWindowMs = 2000;
 
 let state;
 let nitro = createNitro();
@@ -31,6 +34,10 @@ function bestTimeLabel(run) {
   return run ? `Best ${(run.duration / 1000).toFixed(2)} s` : '';
 }
 
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
 export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFinish }) {
   const panel = document.createElement('section');
   panel.className = 'typing-view';
@@ -49,18 +56,20 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
       <div><dt>accuracy</dt><dd data-stat="accuracy">100%</dd></div>
       <div><dt>stage</dt><dd data-stat="progress">0%</dd></div>
     </dl>
-    <p class="start-hint">Start typing to launch</p>
+    <p class="race-hint" role="status"></p>
     <p class="personal-best" hidden></p>
   `;
   const wpmStat = stats.querySelector('[data-stat="wpm"]');
   const accuracyStat = stats.querySelector('[data-stat="accuracy"]');
   const progressStat = stats.querySelector('[data-stat="progress"]');
   const bestStat = stats.querySelector('.personal-best');
-  const startHint = stats.querySelector('.start-hint');
+  const hint = stats.querySelector('.race-hint');
+  const focusHint = document.createElement('p');
+  focusHint.className = 'focus-hint';
   const lapBar = document.createElement('div');
   lapBar.className = 'lap-bar';
   lapBar.innerHTML = '<div></div>';
-  panel.append(passage, stats, lapBar);
+  panel.append(passage, focusHint, stats, lapBar);
   document.querySelector('.dashboard').append(panel);
 
   const pickPassage = createPassagePicker();
@@ -70,11 +79,15 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   let renderedState;
   let characters = [];
   let activeCharacters = [];
+  let firstTypo;
+  let typos = 0;
+  let restart = { key: null, until: 0 };
 
   function setPassage(text) {
     state = createEngine(text);
     nitro = createNitro();
     bestLabel = '';
+    restart = { key: null, until: 0 };
   }
 
   function setInputLocked(locked) {
@@ -87,6 +100,36 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     setPassage(nextPassage.text);
     bestLabel = bestTimeLabel(onReset(nextPassage));
   }
+
+  function focusPassage() {
+    // Keys reach the race whenever no form control is holding them.
+    document.activeElement?.blur();
+  }
+
+  function startNewRace() {
+    resetRace(pickPassage());
+    focusPassage();
+  }
+
+  function retryRace() {
+    resetRace(currentPassage);
+    focusPassage();
+  }
+
+  function requestRestart(key) {
+    const now = performance.now();
+    const racing = state.startTime !== null && !state.finished;
+    // One stray key shouldn't throw away a run, so ask for it twice mid-race.
+    if (racing && !(restart.key === key && now < restart.until)) {
+      restart = { key, until: now + confirmWindowMs };
+      return;
+    }
+    // Every new round brings new text. Escape retries this one to race its ghost.
+    if (key === 'Enter') startNewRace();
+    else retryRace();
+  }
+
+  panel.addEventListener('click', focusPassage);
 
   if (onStart) {
     setPassage('');
@@ -109,15 +152,19 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
       if (onStart) {
         if (key === 'Enter') onStart();
       } else {
-        // Every new round brings new text. Escape retries this one to race its ghost.
-        resetRace(key === 'Enter' ? pickPassage() : currentPassage);
+        requestRestart(key);
       }
       return;
     }
 
     if (!isTypingKey(key)) return;
     if (key === ' ' || event.key === 'Backspace') event.preventDefault();
+    pressKey(key);
+  });
+
+  function pressKey(key) {
     if (inputLocked) return;
+    restart = { key: null, until: 0 };
     const previous = state;
     const timestamp = performance.now();
     state = handleKey(previous, key, timestamp);
@@ -137,7 +184,34 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
       const { saved, bestRun } = onFinish(currentPassage, run, getAccuracy(state));
       bestLabel = saved ? 'New best!' : bestTimeLabel(bestRun);
     }
-  });
+  }
+
+  function isStuckOnTypos() {
+    return !state.finished && state.text.length > 0 && state.cursor === state.text.length;
+  }
+
+  function hintText(now) {
+    if (inputLocked || state.finished) return '';
+    if (now < restart.until) {
+      return restart.key === 'Enter' ? 'Press Enter again for a new race' : 'Press Esc again to restart';
+    }
+    if (isStuckOnTypos()) return `${plural(typos, 'typo')} left. Backspace to fix ${typos === 1 ? 'it' : 'them'}`;
+    if (state.startTime === null) return 'Start typing to launch';
+    return typos > 0 ? `${plural(typos, 'typo')} to fix` : '';
+  }
+
+  function focusHintText() {
+    if (state.finished || inputLocked) return '';
+    const focused = document.activeElement;
+    const elsewhere = focused?.closest('input, textarea, select, button, a');
+    return elsewhere || !document.hasFocus() ? 'Click here to type' : '';
+  }
+
+  function markFirstTypo() {
+    firstTypo?.classList.remove('first-typo');
+    firstTypo = isStuckOnTypos() ? characters.find((_, index) => getCharStatus(state, index) === 'wrong') : undefined;
+    firstTypo?.classList.add('first-typo');
+  }
 
   function placeCaret(animate) {
     const next = characters[state.cursor];
@@ -178,14 +252,20 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
       for (const span of activeCharacters) span.classList.add('active');
       placeCaret(!isNewPassage);
       lapBar.firstChild.style.transform = `scaleX(${getCurrentProgress()})`;
+      typos = countTypos(state);
+      markFirstTypo();
       renderedState = state;
     }
     // A blink signals waiting, so hold the caret solid while keys are arriving.
     const typing = state.log.length > 0 && now - state.log.at(-1).timestamp < 500;
     if (caret.classList.contains('typing') !== typing) caret.classList.toggle('typing', typing);
 
-    const waiting = state.startTime === null && !inputLocked;
-    if (startHint.hidden !== !waiting) startHint.hidden = !waiting;
+    setText(hint, hintText(now));
+    hint.classList.toggle('urgent', isStuckOnTypos() || now < restart.until);
+    const focusText = focusHintText();
+    // Keep the old words while the hint fades out.
+    if (focusText) setText(focusHint, focusText);
+    panel.classList.toggle('needs-focus', Boolean(focusText));
     setText(wpmStat, String(Math.round(getNetWpm(state, now))));
     setText(accuracyStat, `${Math.round(getAccuracy(state) * 100)}%`);
     setText(progressStat, `${Math.round(getCurrentProgress() * 100)}%`);
@@ -196,7 +276,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   }
 
   requestAnimationFrame(render);
-  return { panel, setPassage, setInputLocked };
+  return { panel, setPassage, setInputLocked, startNewRace, retryRace };
 }
 
 function setText(element, text) {

@@ -12,7 +12,7 @@ export function mountRaceHud() {
     <p class="speed"><strong>0</strong> km/h</p>
     <p class="nitro-label">Nitro</p>
   `;
-  document.body.append(hud);
+  document.querySelector('.dashboard').append(hud);
 
   const speed = hud.querySelector('strong');
   const label = hud.querySelector('.nitro-label');
