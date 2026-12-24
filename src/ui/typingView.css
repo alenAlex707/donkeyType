@@ -43,6 +43,8 @@
   will-change: transform;
 }
 
+/* Growing from the baseline keeps a big word level with its neighbours. */
+.word { position: relative; display: inline-block; transform-origin: 0 70%; }
 .typing-passage .correct { color: var(--faint); }
 .typing-passage .wrong {
   color: var(--error);

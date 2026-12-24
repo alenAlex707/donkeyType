@@ -11,10 +11,10 @@ import {
   isTypingKey,
 } from '../engine/typingEngine.js';
 import { changedRange } from './passageDiff.js';
+import { createSlidingLine } from './slidingLine.js';
 import './typingView.css';
 
 const confirmWindowMs = 2000;
-const slideMs = 55;
 
 let state;
 let nitro = createNitro();
@@ -53,6 +53,7 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   caret.setAttribute('aria-hidden', 'true');
   // The caret stays put and the words slide under it, so your eyes can stay in one place.
   line.append(passage, caret);
+  const slidingLine = createSlidingLine(line, passage);
   const stats = document.createElement('div');
   stats.className = 'typing-stats';
   stats.innerHTML = `
@@ -77,15 +78,12 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   panel.append(line, focusHint, stats, lapBar);
   document.querySelector('.dashboard').append(panel);
 
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const pickPassage = createPassagePicker();
   let currentPassage;
   let bestLabel = '';
   let inputLocked = false;
   let renderedState;
   let characters = [];
-  let lineX = 0;
-  let lineTarget = 0;
   let lastFrame = performance.now();
   let firstTypo;
   let typos = 0;
@@ -221,62 +219,22 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     firstTypo?.classList.add('first-typo');
   }
 
-  function aimLine() {
-    const next = characters[state.cursor];
-    const last = characters.at(-1);
-    if (!last) return;
-    // Past the final letter there is no span to aim at, so use its right edge.
-    lineTarget = next ? next.offsetLeft : last.offsetLeft + last.offsetWidth;
-  }
-
-  function moveLine(x) {
-    lineX = x;
-    passage.style.transform = `translateX(${-x}px)`;
-  }
-
-  function slideLine(elapsedMs) {
-    if (lineX === lineTarget) return;
-    const gap = lineTarget - lineX;
-    // Closing a share of the gap that depends on elapsed time turns separate
-    // key presses into one steady glide, whatever the frame rate.
-    const share = reducedMotion.matches || Math.abs(gap) < 0.5 ? 1 : 1 - Math.exp(-elapsedMs / slideMs);
-    moveLine(share === 1 ? lineTarget : lineX + gap * share);
-  }
-
-  function snapLine() {
-    aimLine();
-    moveLine(lineTarget);
-  }
-
-  // Letter positions change with the text size, and so with the window.
-  new ResizeObserver(snapLine).observe(line);
-  // So can a web font arriving after the first draw, even if the line keeps its size.
-  document.fonts.addEventListener('loadingdone', snapLine);
-
   function render(now) {
     const isNewPassage = state.text !== renderedState?.text;
     // Keep the existing spans while typing so only their styles need updating.
-    if (isNewPassage) {
-      characters = state.text.split('').map((char) => {
-        const span = document.createElement('span');
-        span.textContent = char;
-        span.className = 'pending';
-        return span;
-      });
-      passage.replaceChildren(...characters);
-    }
+    if (isNewPassage) characters = slidingLine.setText(state.text);
 
     if (state !== renderedState) {
       const { start, end } = changedRange(isNewPassage ? [] : renderedState.typed, state.typed);
       for (let index = start; index < end; index++) characters[index].className = getCharStatus(state, index);
-      if (isNewPassage) snapLine();
-      else aimLine();
+      slidingLine.aim(state.cursor, state.startTime !== null && !state.finished);
+      if (isNewPassage) slidingLine.snap();
       lapBar.firstChild.style.transform = `translateX(${(getCurrentProgress() - 1) * 100}%)`;
       typos = countTypos(state);
       markFirstTypo();
       renderedState = state;
     }
-    slideLine(now - lastFrame);
+    slidingLine.step(now - lastFrame);
     lastFrame = now;
     // A blink signals waiting, so hold the caret solid while keys are arriving.
     const typing = state.log.length > 0 && now - state.log.at(-1).timestamp < 500;

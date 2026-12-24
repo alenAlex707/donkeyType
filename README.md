@@ -10,7 +10,7 @@ Donkeytype is a typing game where every correctly typed character moves a rally 
 
 ## How to play
 
-Type the line at the bottom of the screen. It slides under a fixed red caret as you go. The numbers below it show net words per minute, accuracy, stage progress, and your speed. Stage tape unrolls along the bottom edge as you near the finish, and the line under **Nitro** fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
+Type the line at the bottom of the screen. It slides under a fixed red caret as you go, and the word you are typing grows until you finish it. The numbers below it show net words per minute, accuracy, stage progress, and your speed. Stage tape unrolls along the bottom edge as you near the finish, and the line under **Nitro** fills as nitro charges. A typo advances the cursor, so you can keep typing, but every character must match the passage to finish. Correcting a typo restores progress while the original mistake still counts against accuracy. If you reach the end with typos left, the game tells you how many and outlines the first one.
 
 ### Solo and ghost runs
 

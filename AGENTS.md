@@ -88,4 +88,4 @@ owner's technical mentor and implementation agent.
 6a. Multiplayer server (done)
 6b. Client networking and opponent cars (done)
 6c. Lobby UI, countdown, and results (done)
-7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, responsive race UI, visual nitro and drifting, time-of-day lighting, server-issued room codes, redesigned UI, panel-free road-sign UI with a sliding passage line, name prompt, typo guidance and restart confirmation, and the switch from Formula One to rally done)
+7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, responsive race UI, visual nitro and drifting, time-of-day lighting, server-issued room codes, redesigned UI, panel-free road-sign UI with a sliding passage line and a growing current word, name prompt, typo guidance and restart confirmation, and the switch from Formula One to rally done)
