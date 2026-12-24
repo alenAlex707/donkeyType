@@ -34,7 +34,7 @@ export function mountCircuitHud() {
     context.closePath();
     context.lineWidth = 4;
     context.lineJoin = 'round';
-    context.strokeStyle = '#8d889e';
+    context.strokeStyle = '#7f94d9';
     context.stroke();
 
     // Arc-length samples let the map marker use the same progress as the car.
@@ -50,14 +50,14 @@ export function mountCircuitHud() {
     for (const point of projected.slice(1, Math.floor(index) + 1)) context.lineTo(...point);
     context.lineTo(x, y);
     context.lineWidth = 7;
-    context.strokeStyle = '#ff725f';
+    context.strokeStyle = '#ffd60a';
     context.stroke();
     context.beginPath();
     context.arc(x, y, 8, 0, Math.PI * 2);
     context.lineWidth = 4;
-    context.strokeStyle = '#161719';
+    context.strokeStyle = '#07133f';
     context.stroke();
-    context.fillStyle = '#e8e8e5';
+    context.fillStyle = '#ffffff';
     context.fill();
   }
 

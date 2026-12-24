@@ -153,6 +153,8 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
 
   // Wrapping, and so every letter's position, can change with the panel's width.
   new ResizeObserver(() => placeCaret(false)).observe(passage);
+  // So can a web font arriving after the first draw, even if the panel keeps its size.
+  document.fonts.addEventListener('loadingdone', () => placeCaret(false));
 
   function render(now) {
     const isNewPassage = state.text !== renderedState?.text;

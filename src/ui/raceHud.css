@@ -2,61 +2,63 @@
   position: fixed;
   right: var(--gutter);
   bottom: 1.25rem;
-  width: 12.5rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  width: 18rem;
+  padding: 0.9rem 1.1rem 0.7rem;
+  border-radius: var(--radius);
   background: var(--panel);
-  text-align: center;
   pointer-events: none;
 }
 
-.race-hud svg { position: absolute; inset: 0; }
-.race-hud path { fill: none; }
-.gauge-track { stroke: rgb(255 255 255 / 11%); }
-.gauge-speed { stroke: var(--text); }
-.gauge-nitro { stroke: var(--nitro); }
-.race-hud p { position: relative; margin: 0; }
-.speed { padding-top: 32%; color: var(--muted); line-height: 1.1; }
-.speed strong { display: block; font: italic 800 3.5rem/0.95 var(--display); letter-spacing: -0.04em; color: var(--text); }
-.nitro-label { padding-top: 0.9rem; font: 700 1rem/1 var(--display); color: var(--muted); }
+.race-hud p { margin: 0; }
+.shift-lights { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+.shift-lights i { height: 0.85rem; background: rgb(255 255 255 / 14%); transform: skewX(-12deg); }
+.shift-lights .lit { background: var(--accent); }
+.race-hud.active .lit { background: var(--nitro); box-shadow: 0 0 0.9rem rgb(98 230 255 / 60%); }
+.speed { color: var(--muted); font-weight: 500; }
+.speed strong { font: var(--heavy) 3.7rem/1.15 var(--display); font-variant-numeric: tabular-nums; color: var(--text); }
+.nitro-label { color: var(--muted); font-weight: 600; }
 .race-hud.active .nitro-label { color: var(--nitro); }
-.race-hud.active { box-shadow: 0 0 2.5rem rgb(95 200 255 / 45%); }
 
 .solo-results {
   position: fixed;
   /* Sitting to the side leaves the car and the confetti in view. */
   left: var(--gutter);
   bottom: 6.25rem;
-  width: min(24rem, calc(100% - 2 * var(--gutter)));
-  padding: 1.5rem 1.6rem;
+  width: min(23rem, calc(100% - 2 * var(--gutter)));
+  padding: 1.3rem 1.5rem 1.4rem;
   border-radius: var(--radius);
   background: var(--panel);
   animation: results-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.solo-results h2 { margin: 0; font: italic 800 2.3rem/1.05 var(--display); letter-spacing: -0.035em; }
-.solo-results.best h2 { color: var(--gold); }
-.solo-results p { margin: 0.4rem 0 0; color: var(--muted); }
-.solo-results dl { display: flex; justify-content: space-between; margin: 1.2rem 0; }
+.solo-results h2 { margin: 0; font: var(--heavy) 2.1rem/1.05 var(--display); }
+.solo-results.best h2 { color: var(--accent); }
+.solo-results p { margin: 0.4rem 0 0; color: var(--muted); text-wrap: balance; }
+/* Rows read like the time card a co-driver hands over at the end of a stage. */
+.solo-results dl { margin: 1rem 0 1.2rem; border-top: 1px solid var(--line); }
+.solo-results dl div { display: flex; justify-content: space-between; align-items: baseline; padding: 0.3rem 0; border-bottom: 1px solid var(--line); }
 .solo-results dt { color: var(--muted); }
-.solo-results dd { margin: 0; font: 700 1.9rem/1.1 var(--display); }
+.solo-results dd { margin: 0; font: var(--strong) 1.6rem/1.25 var(--display); }
 
 @keyframes results-in {
   from { opacity: 0; transform: translateY(1.2rem); }
 }
 
 @media (max-width: 960px), (max-height: 620px) {
-  .race-hud { width: 8.5rem; }
-  .speed strong { font-size: 2.3rem; }
-  .speed { font-size: 0.8rem; }
-  .nitro-label { font-size: 0.8rem; padding-top: 0.5rem; }
-  .solo-results { padding: 1rem 1.2rem; }
-  .solo-results h2 { font-size: 1.7rem; }
-  .solo-results dl { margin: 0.7rem 0; }
-  .solo-results dd { font-size: 1.45rem; }
+  .race-hud { width: 11.5rem; padding: 0.7rem 0.8rem 0.4rem; }
+  .shift-lights { gap: 3px; }
+  .shift-lights i { height: 0.6rem; }
+  .speed strong { font-size: 2.1rem; }
+  .solo-results { padding: 0.9rem 1.1rem 1rem; }
+  .solo-results h2 { font-size: 1.6rem; }
+  .solo-results dl { margin: 0.6rem 0 0.8rem; }
+  .solo-results dd { font-size: 1.2rem; }
 }
 
-/* On narrow screens the card and the gauge would share the same space. */
+/* On narrow screens the card and the dash would share the same space. */
 @media (max-width: 700px) {
   .race-hud { bottom: 9rem; }
   .solo-results { bottom: 9rem; }
