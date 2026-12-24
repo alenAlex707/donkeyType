@@ -35,15 +35,10 @@ export function mountSoloResults({ onNext, onRetry }) {
 
   function show(run, accuracy, previousBest) {
     const isBest = !previousBest || run.duration < previousBest.duration;
-    card.classList.toggle('best', isBest);
     card.innerHTML = `
-      <h2>${isBest ? 'New stage record' : 'Stage complete'}</h2>
-      <p>${comparison(run, previousBest)}</p>
-      <dl>
-        <div><dt>Time</dt><dd>${(run.duration / 1000).toFixed(2)} s</dd></div>
-        <div><dt>Net WPM</dt><dd>${Math.round(run.netWpm)}</dd></div>
-        <div><dt>Accuracy</dt><dd>${Math.round(accuracy * 100)}%</dd></div>
-      </dl>
+      <h2>${(run.duration / 1000).toFixed(2)}<small> s</small></h2>
+      <p><b>${isBest ? 'New stage record.' : 'Stage complete.'}</b> ${comparison(run, previousBest)}</p>
+      <p><b>${Math.round(run.netWpm)}</b> wpm at <b>${Math.round(accuracy * 100)}%</b> accuracy</p>
       <p class="misses">${describeMisses(missedLetters(run.text, run.log))}</p>
       <p>${suggestion(accuracy, isBest)}</p>
       <div class="race-actions">

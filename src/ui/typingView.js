@@ -10,10 +10,11 @@ import {
   handleKey,
   isTypingKey,
 } from '../engine/typingEngine.js';
-import { changedRange, wordAt } from './passageDiff.js';
+import { changedRange } from './passageDiff.js';
 import './typingView.css';
 
 const confirmWindowMs = 2000;
+const slideMs = 55;
 
 let state;
 let nitro = createNitro();
@@ -45,9 +46,13 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
 
   const passage = document.createElement('p');
   passage.className = 'typing-passage';
+  const line = document.createElement('div');
+  line.className = 'typing-line';
   const caret = document.createElement('span');
   caret.className = 'caret';
   caret.setAttribute('aria-hidden', 'true');
+  // The caret stays put and the words slide under it, so your eyes can stay in one place.
+  line.append(passage, caret);
   const stats = document.createElement('div');
   stats.className = 'typing-stats';
   stats.innerHTML = `
@@ -69,16 +74,19 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
   const lapBar = document.createElement('div');
   lapBar.className = 'lap-bar';
   lapBar.innerHTML = '<div></div>';
-  panel.append(passage, focusHint, stats, lapBar);
+  panel.append(line, focusHint, stats, lapBar);
   document.querySelector('.dashboard').append(panel);
 
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const pickPassage = createPassagePicker();
   let currentPassage;
   let bestLabel = '';
   let inputLocked = false;
   let renderedState;
   let characters = [];
-  let activeCharacters = [];
+  let lineX = 0;
+  let lineTarget = 0;
+  let lastFrame = performance.now();
   let firstTypo;
   let typos = 0;
   let restart = { key: null, until: 0 };
@@ -213,22 +221,37 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
     firstTypo?.classList.add('first-typo');
   }
 
-  function placeCaret(animate) {
+  function aimLine() {
     const next = characters[state.cursor];
     const last = characters.at(-1);
     if (!last) return;
-    // Past the final letter there is no span to sit in front of, so use its right edge.
-    const x = next ? next.offsetLeft : last.offsetLeft + last.offsetWidth;
-    const { offsetTop, offsetHeight } = next ?? last;
-    caret.style.transition = animate ? '' : 'none';
-    caret.style.height = `${offsetHeight}px`;
-    caret.style.transform = `translate(${x}px, ${offsetTop}px)`;
+    // Past the final letter there is no span to aim at, so use its right edge.
+    lineTarget = next ? next.offsetLeft : last.offsetLeft + last.offsetWidth;
   }
 
-  // Wrapping, and so every letter's position, can change with the panel's width.
-  new ResizeObserver(() => placeCaret(false)).observe(passage);
-  // So can a web font arriving after the first draw, even if the panel keeps its size.
-  document.fonts.addEventListener('loadingdone', () => placeCaret(false));
+  function moveLine(x) {
+    lineX = x;
+    passage.style.transform = `translateX(${-x}px)`;
+  }
+
+  function slideLine(elapsedMs) {
+    if (lineX === lineTarget) return;
+    const gap = lineTarget - lineX;
+    // Closing a share of the gap that depends on elapsed time turns separate
+    // key presses into one steady glide, whatever the frame rate.
+    const share = reducedMotion.matches || Math.abs(gap) < 0.5 ? 1 : 1 - Math.exp(-elapsedMs / slideMs);
+    moveLine(share === 1 ? lineTarget : lineX + gap * share);
+  }
+
+  function snapLine() {
+    aimLine();
+    moveLine(lineTarget);
+  }
+
+  // Letter positions change with the text size, and so with the window.
+  new ResizeObserver(snapLine).observe(line);
+  // So can a web font arriving after the first draw, even if the line keeps its size.
+  document.fonts.addEventListener('loadingdone', snapLine);
 
   function render(now) {
     const isNewPassage = state.text !== renderedState?.text;
@@ -240,22 +263,21 @@ export function mountTypingView({ onReset, onFinish, onStart, onKey, onLocalFini
         span.className = 'pending';
         return span;
       });
-      passage.replaceChildren(caret, ...characters);
+      passage.replaceChildren(...characters);
     }
 
     if (state !== renderedState) {
       const { start, end } = changedRange(isNewPassage ? [] : renderedState.typed, state.typed);
       for (let index = start; index < end; index++) characters[index].className = getCharStatus(state, index);
-      for (const span of activeCharacters) span.classList.remove('active');
-      const word = wordAt(state.text, state.cursor);
-      activeCharacters = characters.slice(Math.max(word.start, state.cursor), word.end);
-      for (const span of activeCharacters) span.classList.add('active');
-      placeCaret(!isNewPassage);
-      lapBar.firstChild.style.transform = `scaleX(${getCurrentProgress()})`;
+      if (isNewPassage) snapLine();
+      else aimLine();
+      lapBar.firstChild.style.transform = `translateX(${(getCurrentProgress() - 1) * 100}%)`;
       typos = countTypos(state);
       markFirstTypo();
       renderedState = state;
     }
+    slideLine(now - lastFrame);
+    lastFrame = now;
     // A blink signals waiting, so hold the caret solid while keys are arriving.
     const typing = state.log.length > 0 && now - state.log.at(-1).timestamp < 500;
     if (caret.classList.contains('typing') !== typing) caret.classList.toggle('typing', typing);
