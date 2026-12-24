@@ -1,6 +1,7 @@
 from threading import Event
 
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 import main
@@ -20,22 +21,28 @@ def state_with(status):
     return lambda message: message["type"] == "roomState" and message["status"] == status
 
 
-def test_two_clients_race_on_the_server_clock(monkeypatch):
-    clock = [10_000]
-    monkeypatch.setattr(main, "now_ms", lambda: clock[0])
-    monkeypatch.setattr(main.random, "getrandbits", lambda bits: 42)
-    # Keep the fixed-time transport trace within one allowed keystroke burst.
-    monkeypatch.setattr(main, "PASSAGES", (Passage("test-cat", "cat"),))
-    empty_room = Event()
+@pytest.fixture
+def emptied(monkeypatch):
+    """Set once a room's last player has fully left."""
+    event = Event()
     disconnect = main.disconnect
 
     async def observe_disconnect(live, player_id):
         await disconnect(live, player_id)
         if not live.room.players:
-            empty_room.set()
+            event.set()
 
     monkeypatch.setattr(main, "disconnect", observe_disconnect)
-    with TestClient(main.app) as client, client.websocket_connect("/ws/test") as first:
+    return event
+
+
+def test_two_clients_race_on_the_server_clock(monkeypatch, emptied):
+    clock = [10_000]
+    monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    monkeypatch.setattr(main.random, "getrandbits", lambda bits: 42)
+    # Keep the fixed-time transport trace within one allowed keystroke burst.
+    monkeypatch.setattr(main, "PASSAGES", (Passage("test-cat", "cat"),))
+    with TestClient(main.app) as client, client.websocket_connect("/ws/new") as first:
         first.send_text("{malformed")
         first.send_bytes(b"unexpected binary frame")
         first.send_json({"type": "other"})
@@ -43,15 +50,17 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
         welcome = first.receive_json()
         assert welcome["type"] == "welcome"
         first_id = welcome["playerId"]
+        code = welcome["roomCode"]
         lobby = receive_until(first, state_with("lobby"))
         assert lobby["players"] == [{"id": first_id, "name": "Ada"}]
         assert lobby["passage"] is None
 
-        with client.websocket_connect("/ws/test") as second:
+        with client.websocket_connect(f"/ws/{code}") as second:
             second.send_json({"type": "join", "name": "Grace"})
             welcome = second.receive_json()
             assert welcome["type"] == "welcome"
             second_id = welcome["playerId"]
+            assert welcome["roomCode"] == code
             assert second_id != first_id
             joined = receive_until(second, state_with("lobby"))
             assert [player["id"] for player in joined["players"]] == [first_id, second_id]
@@ -139,5 +148,57 @@ def test_two_clients_race_on_the_server_clock(monkeypatch):
             assert remaining["players"] == [{"id": first_id, "name": "Ada"}]
 
         first.close()
-        assert empty_room.wait(timeout=2)
-    assert "test" not in main.rooms
+        assert emptied.wait(timeout=2)
+    # The empty room waits in its lobby for a refresh, then expires.
+    live = main.rooms[code]
+    assert live.room.status == "lobby" and live.task is None
+    main.expire_room(live)
+    assert code not in main.rooms
+
+
+@pytest.mark.parametrize("code", ["TEST", "AAAAAAAA", "NEW"])
+def test_an_unissued_code_is_refused_and_creates_nothing(code):
+    before = set(main.rooms)
+    with TestClient(main.app) as client, client.websocket_connect(f"/ws/{code}") as socket:
+        socket.send_json({"type": "join", "name": "Mallory"})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == 1008
+    assert set(main.rooms) == before
+
+
+def test_a_room_can_be_rejoined_after_a_refresh(emptied):
+    with TestClient(main.app) as client:
+        with client.websocket_connect("/ws/new") as host:
+            host.send_json({"type": "join", "name": "Ada"})
+            code = host.receive_json()["roomCode"]
+            host.close()
+            assert emptied.wait(timeout=2)
+            emptied.clear()
+        with client.websocket_connect(f"/ws/{code}") as host:
+            host.send_json({"type": "join", "name": "Ada"})
+            assert host.receive_json()["roomCode"] == code
+            live = main.rooms[code]
+            assert live.expiry is None
+            main.expire_room(live)
+            assert code in main.rooms
+            host.close()
+            assert emptied.wait(timeout=2)
+    main.rooms.pop(code)
+
+
+def test_a_room_plays_every_passage_before_repeating():
+    pick = main.passage_picker()
+    played = [pick() for _ in range(3 * len(main.PASSAGES))]
+    size = len(main.PASSAGES)
+    for start in range(0, len(played), size):
+        assert set(played[start:start + size]) == set(main.PASSAGES)
+    assert all(current != following for current, following in zip(played, played[1:]))
+
+
+def test_issued_codes_are_long_and_distinct():
+    codes = {main.create_room().room.code for _ in range(200)}
+    assert len(codes) == 200
+    assert all(len(code) == main.CODE_LENGTH and set(code) <= set(main.CODE_ALPHABET) for code in codes)
+    for code in codes:
+        del main.rooms[code]

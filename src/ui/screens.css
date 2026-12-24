@@ -1,16 +1,34 @@
 :root {
-  --base: #161719;
-  --surface: #222326;
-  --text: #e8e8e5;
-  --muted: #a4a5a9;
-  --line: #393a3d;
-  --accent: #ff725f;
-  --mono: 'Cascadia Mono', Consolas, monospace;
-  --gutter: clamp(1rem, 3vw, 3rem);
-  font: 0.9375rem/1.4 system-ui, sans-serif;
+  --panel-solid: #0b1c5c;
+  --panel: rgb(11 28 92 / 94%);
+  --deep: #07133f;
+  --surface: #1b3288;
+  --text: #ffffff;
+  --typed: #ffe066;
+  --muted: #b9c7f2;
+  --faint: #95a8e3;
+  --line: rgb(255 255 255 / 17%);
+  --accent: #ffd60a;
+  --ink: #07133f;
+  --error: #ff4d4d;
+  --nitro: #62e6ff;
+  --ui: Archivo, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', Consolas, Menlo, monospace;
+  --display: Archivo, system-ui, sans-serif;
+  /* Weight and slant travel with the display face, so changing fonts is a change here only. */
+  --heavy: italic 900;
+  --strong: 800;
+  --radius: 4px;
+  --gutter: clamp(1rem, 2.5vw, 2.25rem);
+  font: 1rem/1.4 var(--ui);
   font-variant-numeric: tabular-nums;
-  background: var(--base);
+  background: var(--deep);
   color: var(--text);
+}
+
+/* A pale edge keeps blue panels distinct from a blue night sky. */
+:is(.typing-view, .circuit-hud, .race-hud, .solo-results, .room-entry, .room-panel, .race-standings, .room-reference) {
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 body > canvas { position: fixed; inset: 0; z-index: -1; }
@@ -18,52 +36,66 @@ body > canvas { position: fixed; inset: 0; z-index: -1; }
 [hidden] { display: none !important; }
 
 button, input {
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  padding: 0.6rem 0.95rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 0 1rem;
   color: inherit;
   background: var(--surface);
   font: inherit;
-  transition: border-color 120ms, opacity 120ms;
+  transition: background 120ms, border-color 120ms, transform 120ms;
 }
 
 input { min-width: 0; width: 100%; }
 input::placeholder { color: var(--muted); }
+input:hover { border-color: var(--line); }
 button { cursor: pointer; font-weight: 600; white-space: nowrap; }
-button:hover, input:hover { border-color: var(--muted); }
-button.primary { color: var(--base); background: var(--accent); border-color: transparent; }
-button.primary:hover { opacity: 0.88; }
+button:hover { background: #2a45a8; }
+button:active { transform: translateY(1px); }
+button.primary { color: var(--ink); background: var(--accent); }
+button.primary:hover { background: #ffe566; }
 :is(button, input):focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-.room-entry, .race-actions, .shortcuts {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
+kbd {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--text);
+  font: 600 0.85rem var(--mono);
 }
+
+kbd ~ kbd { margin-left: 0.9rem; }
+
+.race-actions { display: flex; align-items: center; gap: 0.6rem; }
 
 .room-entry {
   position: fixed;
-  inset: auto 0 0;
-  background: var(--base);
-  border-top: 1px solid var(--line);
-  padding: 1rem var(--gutter);
-  justify-content: center;
-  font-size: 0.93rem;
+  left: var(--gutter);
+  bottom: 1.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+  transition: opacity 250ms;
 }
 
-.room-entry input { max-width: 11rem; }
-.shortcuts { margin-right: auto; color: var(--muted); }
-kbd { font: 600 0.93rem var(--mono); color: var(--text); }
-kbd + kbd { margin-left: 1rem; }
+/* Fade the menu during a run so only the race is on screen. */
+body:has(.caret.typing) .room-entry:not(:hover, :focus-within) { opacity: 0; }
+.room-entry input { width: 8.5rem; }
+.shortcuts { padding: 0 0.9rem 0 0.6rem; color: var(--muted); white-space: nowrap; }
+/* The results card already lists the same keys. */
+body:has(.solo-results:not([hidden])) .shortcuts { display: none; }
 
-@media (max-width: 860px), (max-height: 550px) {
+@media (max-width: 1160px) {
   .shortcuts { display: none; }
-  .room-entry { padding-block: 0.65rem; }
 }
 
-@media (max-width: 530px) {
-  .room-entry { display: grid; grid-template-columns: 1fr 1fr; }
-  .room-entry input { max-width: none; }
+@media (max-width: 700px) {
+  .room-entry { right: var(--gutter); display: grid; grid-template-columns: 1fr 1fr; }
+  .room-entry input { width: 100%; }
   .room-entry .race-actions { grid-column: 1 / -1; }
   .room-entry button { flex: 1; padding-inline: 0.4rem; }
 }
@@ -76,114 +108,130 @@ kbd + kbd { margin-left: 1rem; }
   pointer-events: none;
 }
 
-.race-overlay:has(.room-panel:not([hidden]), .race-countdown:not([hidden])) {
-  background: rgb(22 23 25 / 58%);
-}
+.race-overlay:has(.room-panel:not([hidden])) { background: rgb(5 12 45 / 55%); }
+/* The dash has nothing to show until there is a race to drive. */
+body:has(.room-panel:not([hidden])) .race-hud { display: none; }
 
 .room-panel {
-  width: min(26rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 6rem);
+  width: min(29rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 7rem);
   overflow: auto;
-  padding: clamp(1rem, 3vw, 2rem);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--base);
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border-radius: var(--radius);
+  background: var(--panel);
   pointer-events: auto;
 }
 
-.room-panel h2 {
-  font-size: 1.85rem;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
-  margin: 0;
-}
-
-.room-panel .race-actions {
-  margin-top: 1.6rem;
-  justify-content: space-between;
-  flex-wrap: wrap;
-}
-
+.room-panel h2 { margin: 0; font: var(--heavy) 2.6rem/1.05 var(--display); }
 .room-panel p { color: var(--muted); overflow-wrap: anywhere; }
-.connection-panel button { margin-top: 1rem; }
-.lobby-panel h2 { color: var(--muted); font-weight: 400; font-size: 1.25rem; }
-.room-code {
-  color: var(--text);
-  font: 600 1.1em var(--mono);
-  letter-spacing: 0.04em;
+.room-panel .race-actions { margin-top: 1.5rem; flex-wrap: wrap; }
+.room-panel .race-actions button { flex: 1; }
+
+.room-code { font: 700 1em var(--mono); letter-spacing: 0.08em; overflow-wrap: anywhere; user-select: all; }
+.lobby-panel h2 { font: 500 1rem/1.4 var(--ui); color: var(--muted); }
+.lobby-panel .room-code { display: block; font-size: 2.9rem; line-height: 1.15; color: var(--accent); }
+.lobby-panel h3 { margin: 1.4rem 0 0.6rem; font-size: 1rem; font-weight: 600; }
+.lobby-panel ul { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+
+.lobby-panel li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
   overflow-wrap: anywhere;
-  user-select: all;
 }
 
-.lobby-panel .room-code { display: block; font-size: 2.3rem; }
-.lobby-panel h3 { margin: 1.4rem 0 0.5rem; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
-.lobby-panel ul { margin: 0; padding: 0; list-style: none; }
-.lobby-panel li { padding-block: 0.65rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.lobby-panel li::before { content: ''; flex: none; width: 1.4rem; height: 0.8rem; background: var(--driver); transform: skewX(-12deg); }
+.lobby-panel li.open-seat { background: none; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-weight: 400; }
+.lobby-panel li strong { margin-left: auto; color: var(--muted); font-weight: 500; }
 .copy-status { margin-bottom: 0; }
 .invite-url { margin-top: 0.5rem; }
 
-.race-footer {
+.room-reference {
   position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  justify-content: end;
-  pointer-events: auto;
-}
-
-.room-reference, .race-standings {
+  left: var(--gutter);
+  bottom: 1.25rem;
   margin: 0;
-  padding: 0 var(--gutter);
-  height: 4rem;
-  background: var(--base);
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  max-width: 60%;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--panel);
   color: var(--muted);
 }
 
-.room-reference { flex: none; max-width: 45%; }
-.room-reference code { overflow: auto; max-height: 100%; }
+.room-reference code { margin-left: 0.3rem; color: var(--text); }
+
 .race-standings {
-  flex: 1;
-  padding-right: 0;
-  overflow-x: auto;
-  gap: 1.5rem;
+  position: absolute;
+  left: var(--gutter);
+  bottom: 4.75rem;
+  width: 15.5rem;
+  margin: 0;
+  padding: 0.4rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+  list-style: none;
   counter-reset: rank;
 }
 
-.race-standings li { display: flex; align-items: baseline; gap: 0.6rem; white-space: nowrap; }
-.race-standings li::before { counter-increment: rank; content: counter(rank, decimal-leading-zero); font-family: var(--mono); }
-.race-standings span { color: var(--text); max-width: 12rem; overflow: hidden; text-overflow: ellipsis; }
-.race-standings strong { font-weight: 500; }
+.race-standings li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.65rem 0.65rem;
+  border-radius: var(--radius);
+}
+
+.race-standings li.local { background: var(--surface); }
+.race-standings li::before { counter-increment: rank; content: counter(rank); width: 1rem; font: var(--heavy) 1.25rem/1 var(--display); }
+.race-standings li::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.65rem 0.3rem;
+  height: 3px;
+  background: var(--driver);
+  transform: scaleX(var(--progress, 0));
+  transform-origin: left;
+  transition: transform 120ms linear;
+}
+
+.race-standings span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.race-standings strong { font-weight: 500; color: var(--muted); }
 
 .race-countdown {
-  font: italic 850 clamp(5rem, 15vw, 10rem)/1 system-ui, sans-serif;
-  letter-spacing: -0.065em;
+  font: var(--heavy) clamp(9rem, 26vw, 18rem)/1 var(--display);
+  color: var(--accent);
+  text-shadow: 0 0.5rem 3rem rgb(5 12 45 / 75%);
 }
 
-.race-status { margin: 0 0 0.75rem; font-weight: 600; }
+.race-countdown.go { color: var(--text); }
+.race-status { margin: 0; padding: 1.1rem 1.6rem 0; font-weight: 600; color: var(--accent); }
+.rate-limited .race-status { padding-bottom: 1.1rem; color: #ff9c9c; }
 .rate-limited :is(.typing-passage, .typing-stats) { display: none; }
 
-.results-panel { width: min(44rem, calc(100% - 2rem)); }
-.results-scroll { overflow-x: auto; margin-top: 1.5rem; }
-.results-panel table { border-collapse: collapse; width: 100%; }
-.results-panel :is(th, td) {
-  padding: 0.8rem 0.65rem;
-  text-align: right;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--line);
-}
-
-.results-panel th { color: var(--muted); font-weight: 500; font-size: 0.88rem; }
+.results-panel { width: min(46rem, calc(100% - 2rem)); }
+.results-scroll { overflow-x: auto; margin-top: 1.4rem; }
+.results-panel table { border-collapse: separate; border-spacing: 0 0.4rem; width: 100%; }
+.results-panel :is(th, td) { padding: 0 0.9rem; text-align: right; white-space: nowrap; }
+.results-panel th { color: var(--muted); font-weight: 500; }
+.results-panel td { height: 3.1rem; background: var(--surface); }
+.results-panel td:first-child { box-shadow: inset 6px 0 var(--driver); font: var(--heavy) 1.6rem/1 var(--display); }
 .results-panel :is(th, td):nth-child(-n+2) { text-align: left; }
-.results-panel td:nth-child(2) { white-space: normal; min-width: 6rem; overflow-wrap: anywhere; }
-.local-result { background: var(--surface); font-weight: 700; }
+.results-panel td:nth-child(2) { white-space: normal; min-width: 6rem; overflow-wrap: anywhere; font-weight: 600; }
+.results-panel .local-result td { background: #3450b8; }
+.results-panel .winner td:first-child { color: var(--accent); }
 
-@media (max-width: 530px) {
-  .results-panel { font-size: 0.82rem; padding: 0.8rem; }
-  .results-panel :is(th, td) { padding: 0.65rem 0.25rem; }
-  .results-panel th { font-size: 0.78rem; }
-  .results-panel td:nth-child(2) { min-width: 4rem; }
-  .room-reference, .race-standings { font-size: 0.85rem; }
+@media (max-width: 700px) {
+  .results-panel { font-size: 0.82rem; }
+  .results-panel h2 { font-size: 2rem; }
+  .results-panel { padding-inline: 0.8rem; }
+  .results-panel :is(th, td) { padding: 0 0.35rem; }
+  .results-panel td:first-child { padding-left: 0.8rem; font-size: 1.25rem; }
+  .results-panel td:nth-child(2) { min-width: 4.8rem; }
+  .race-standings { width: 11.5rem; font-size: 0.85rem; }
 }
