@@ -139,6 +139,12 @@ async def disconnect(live: LiveRoom, player_id: str) -> None:
         await asyncio.gather(task, return_exceptions=True)
 
 
+async def refuse(socket: WebSocket, reason: str) -> None:
+    # A host's proxy can hold back the close itself, so the reason goes first as a message.
+    await socket.send_json({"type": "refused", "reason": reason})
+    await socket.close(code=1008)
+
+
 def read_message(text: str | None) -> dict:
     if text is None:
         return {}
@@ -171,13 +177,13 @@ async def race_socket(socket: WebSocket, room_code: str) -> None:
                     # Never create a room from a client's code, or any URL would open one.
                     candidate = create_room() if room_code == NEW_ROOM else rooms.get(room_code)
                     if candidate is None:
-                        await socket.close(code=1008, reason="This room doesn't exist or has closed.")
+                        await refuse(socket, "This room doesn't exist or has closed.")
                         return
                     async with candidate.lock:
                         if rooms.get(candidate.room.code) is not candidate:
                             continue  # The room expired while this join waited for the lock.
                         if not candidate.room.join(player):
-                            await socket.close(code=1008, reason="Room is full or outside the lobby")
+                            await refuse(socket, "This room is full or already racing.")
                             return
                         live = candidate
                         live.sockets[player_id] = socket

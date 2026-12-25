@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 import main
 from keystroke_limit import BURST_CAPACITY, KEYSTROKES_PER_SECOND
-from room import Passage
+from room import MAX_PLAYERS, Passage, Player
 
 
 def receive_until(socket, predicate):
@@ -15,6 +15,13 @@ def receive_until(socket, predicate):
         if predicate(message):
             return message
     raise AssertionError("Expected WebSocket message did not arrive")
+
+
+def assert_refused(socket, reason):
+    assert socket.receive_json() == {"type": "refused", "reason": reason}
+    with pytest.raises(WebSocketDisconnect) as closed:
+        socket.receive_json()
+    assert closed.value.code == 1008
 
 
 def state_with(status):
@@ -161,10 +168,19 @@ def test_an_unissued_code_is_refused_and_creates_nothing(code):
     before = set(main.rooms)
     with TestClient(main.app) as client, client.websocket_connect(f"/ws/{code}") as socket:
         socket.send_json({"type": "join", "name": "Mallory"})
-        with pytest.raises(WebSocketDisconnect) as closed:
-            socket.receive_json()
-    assert closed.value.code == 1008
+        assert_refused(socket, "This room doesn't exist or has closed.")
     assert set(main.rooms) == before
+
+
+def test_a_full_room_refuses_another_driver():
+    live = main.create_room()
+    for number in range(MAX_PLAYERS):
+        live.room.join(Player(str(number), f"Driver {number}"))
+    with TestClient(main.app) as client, client.websocket_connect(f"/ws/{live.room.code}") as socket:
+        socket.send_json({"type": "join", "name": "Sixth"})
+        assert_refused(socket, "This room is full or already racing.")
+    assert len(live.room.players) == MAX_PLAYERS
+    main.rooms.pop(live.room.code)
 
 
 def test_a_room_can_be_rejoined_after_a_refresh(emptied):
