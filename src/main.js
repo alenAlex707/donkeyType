@@ -279,17 +279,22 @@ function mountMultiplayer(roomCode) {
           raceView.setRoomCode(issuedCode);
           showRoomInUrl(issuedCode);
         },
+        onRefused: ({ reason }) => {
+          // The close that follows isn't a lost connection, so it must not replace the reason.
+          leaving = true;
+          client.close();
+          raceView.showConnection('Can’t join this room', reason, true);
+        },
         onRoomState,
         onSnapshot,
         onRateLimited,
         onFinished,
-        onClose: ({ code, reason }) => {
+        onClose: () => {
           if (leaving) return;
           status = undefined;
           view.setInputLocked(true);
           updateRoster([]);
-          // The server uses 1008 to turn a join away, which isn't a connection problem.
-          raceView.showConnection(code === 1008 ? 'Can’t join this room' : 'Disconnected', reason, true);
+          raceView.showConnection('Disconnected', '', true);
         },
       });
     } catch {

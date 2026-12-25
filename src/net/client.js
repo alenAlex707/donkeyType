@@ -31,6 +31,7 @@ export function connect(url, handlers) {
     ['welcome', [handlers.onWelcome, ({ playerId, roomCode }) => (
       typeof playerId === 'string' && typeof roomCode === 'string'
     )]],
+    ['refused', [handlers.onRefused, ({ reason }) => typeof reason === 'string']],
     ['roomState', [handlers.onRoomState, ({ status, players, passage, countdownMs, trackSeed }) => (
       statuses.includes(status) && Array.isArray(players) && players.every(isPlayer) &&
       (passage === null || (typeof passage?.id === 'string' && typeof passage.text === 'string')) &&
