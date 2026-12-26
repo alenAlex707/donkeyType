@@ -54,6 +54,10 @@ The [circuit generator](src/scene/circuit.js) uses a seed to lay out a closed Th
 
 The [replay module](src/engine/replay.js) turns a saved solo keystroke log into a timeline of progress. When you take another shot at that passage, the ghost reads from the timeline using your current elapsed time. That lets the same recorded run race against you on a newly generated stage.
 
+### Accounts
+
+Signing in with Google or GitHub is optional, and it carries your driver name to other devices. [Supabase](https://supabase.com/) handles sign-in and stores the name. The key in the web page is public, so [rules in the database](supabase/schema.sql) limit each player to their own row. The [privacy page](public/privacy.html) lists what is kept.
+
 ### Why multiplayer needs a server
 
 ```mermaid
@@ -82,13 +86,14 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
+| [Supabase](https://supabase.com/) | Runs optional sign-in and stores driver names. |
 | [Google Fonts](https://fonts.google.com/) | Serves Overpass, a typeface based on road signs. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves your name, solo personal bests, and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
 
 ### Production configuration
 
-**Vercel** uses the Vite preset with the repository root as its root directory, `npm run build` as the build command, and `dist` as the output directory. Set `VITE_WS_URL` to the Render service's public `wss://` address before building. Use only the origin, such as `wss://example.onrender.com`. The browser adds `/ws/new` to create a room or `/ws/<room-code>` to join one.
+**Vercel** uses the Vite preset with the repository root as its root directory, `npm run build` as the build command, and `dist` as the output directory. Set `VITE_WS_URL` to the Render service's public `wss://` address before building. Use only the origin, such as `wss://example.onrender.com`. The browser adds `/ws/new` to create a room or `/ws/<room-code>` to join one. To turn on sign-in, also set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as described in [Setting up accounts](supabase/README.md).
 
 **Render** uses a Python web service rooted at `server/`. The build command is `pip install -r requirements.txt`. The start command uses the port Render provides.
 
@@ -100,7 +105,7 @@ One worker keeps room state in one process. Rooms are stored in memory and disap
 
 ## Tests
 
-- Run `npm test` from the repo root for the typing engine, replay, smoothing, circuit generation, and multiplayer UI state.
+- Run `npm test` from the repo root for the typing engine, replay, smoothing, circuit generation, accounts, and multiplayer UI state.
 - Run `python -m pytest` from `server/` with its virtual environment active for server rooms, WebSocket behavior, and keystroke limits.
 - Run `npm run build` from the repo root to produce the deployable site.
 

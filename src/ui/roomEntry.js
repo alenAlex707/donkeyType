@@ -33,7 +33,7 @@ export function mountRoomEntry() {
 
   const name = form.elements.namedItem('name');
   const room = form.elements.namedItem('room');
-  name.value = loadName();
+  name.defaultValue = loadName();
 
   function enterRoom(code) {
     saveName(name.value.trim());
@@ -59,4 +59,11 @@ export function mountRoomEntry() {
     enterRoom(newRoom);
   });
   document.body.append(form);
+
+  function showName(savedName) {
+    // The saved name arrives late, so leave alone anything the player has typed meanwhile.
+    if (name.value === name.defaultValue) name.value = savedName;
+  }
+
+  return { showName };
 }

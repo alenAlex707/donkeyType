@@ -8,6 +8,7 @@ WebSocket server (server is the authority).
 ## Stack
 - Vanilla JavaScript (ES modules), Vite, `three`
 - No React, no react-three-fiber, no other 3D wrappers
+- `@supabase/supabase-js` for sign-in and the database
 - No new dependencies without asking first
 
 ## Architecture rules
@@ -19,7 +20,9 @@ WebSocket server (server is the authority).
 2. The engine never imports Three.js.
 3. Input handling is decoupled from rendering: keystroke handlers record events
    with timestamps; the render loop only reads state.
-4. Use delta time for anything time-based. Nothing may depend on frame rate.
+4. Only `src/account/` talks to Supabase. Secret keys never go in the repository or the
+   web page, and the game must keep working for guests.
+5. Use delta time for anything time-based. Nothing may depend on frame rate.
 
 ## Code style
 - The owner is learning Three.js and will read this code. Add short comments
@@ -88,4 +91,4 @@ owner's technical mentor and implementation agent.
 6a. Multiplayer server (done)
 6b. Client networking and opponent cars (done)
 6c. Lobby UI, countdown, and results (done)
-7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, responsive race UI, visual nitro and drifting, day and evening lighting, server-issued room codes, redesigned UI, panel-free road-sign UI with a sliding passage line and a growing current word, name prompt, typo guidance and restart confirmation, and the switch from Formula One to rally done)
+7. Polish: matchmaking, ratings, anti-cheat, leaderboards, themes (server keystroke rate limiting, player feedback, open-wheel visuals, F1-inspired seeded circuits, responsive race UI, visual nitro and drifting, day and evening lighting, server-issued room codes, redesigned UI, panel-free road-sign UI with a sliding passage line and a growing current word, name prompt, typo guidance and restart confirmation, the switch from Formula One to rally, and optional sign-in with synced driver names done)

@@ -1,3 +1,6 @@
+import { createAccount } from './account/account.js';
+import { supabase } from './account/supabaseClient.js';
+import { syncDriverName } from './account/syncDriverName.js';
 import { buildTimeline, progressAt } from './engine/replay.js';
 import { connect, roomUrl } from './net/client.js';
 import {
@@ -20,6 +23,7 @@ import { createTrack, disposeMeshes } from './scene/track.js';
 import { tuning } from './scene/tuning.js';
 import { loadName, saveName } from './storage/driverName.js';
 import { loadBestRun, saveRunIfBetter } from './storage/runStore.js';
+import { mountAccountMenu } from './ui/accountMenu.js';
 import { mountCircuitHud } from './ui/circuitHud.js';
 import { askForName } from './ui/namePrompt.js';
 import { mountRaceHud } from './ui/raceHud.js';
@@ -33,6 +37,7 @@ import {
 
 const params = new URLSearchParams(location.search);
 const room = params.get('room');
+const account = supabase && createAccount(supabase);
 const { scene, camera, render, setDaylight } = setupScene(document.querySelector('canvas'));
 const speedEffects = createSpeedEffects(camera);
 const updateSpeedLines = createSpeedLines(camera);
@@ -270,6 +275,8 @@ function mountMultiplayer(roomCode) {
   }
 
   function joinRoom(name) {
+    // Losing this only means the account keeps its older name, so it must not hold up the race.
+    if (account) syncDriverName(account, { chosenHere: true }).catch(console.warn);
     raceView.showConnection(roomCode === newRoom ? 'Creating room…' : 'Joining room…');
     try {
       client = connect(roomUrl(roomCode), {
@@ -339,7 +346,22 @@ if (room !== null) useCircuit(0);
 const multiplayer = room === null ? null : mountMultiplayer(room);
 if (!multiplayer) {
   soloView = mountTypingView({ onReset: resetRace, onFinish: finishRace });
-  mountRoomEntry();
+  const roomEntry = mountRoomEntry();
+  if (account) mountAccount(roomEntry);
+}
+
+function mountAccount(roomEntry) {
+  const menu = mountAccountMenu(account);
+  account.onUserChange((user) => {
+    menu.setUser(user);
+    if (user) syncDriverName(account, { chosenHere: false }).then(roomEntry.showName).catch(console.warn);
+  });
+  account.signInFailed().then((failed) => {
+    if (!failed) return;
+    // Clear the failed attempt from the address, or a refresh would report it again.
+    history.replaceState(null, '', location.pathname);
+    menu.showSignInFailed();
+  });
 }
 
 function frame(time) {
