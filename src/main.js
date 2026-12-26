@@ -66,7 +66,7 @@ const carEffects = createCarEffects(scene, car);
 
 function matchLightToClock() {
   // Rebuilding the reflections takes a moment, so only relight between rounds.
-  // Adding ?hour=22 to the address previews another time of day.
+  // Adding ?hour=18 to the address previews another time of day.
   const chosen = parseFloat(params.get('hour'));
   const daylight = daylightAt(Number.isFinite(chosen) ? chosen : hourOf(new Date()));
   setDaylight(daylight);

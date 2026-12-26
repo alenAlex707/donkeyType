@@ -18,7 +18,7 @@ Start typing as soon as the page loads. After you finish, the game saves your fa
 
 ### Nitro, drifting, and time of day
 
-Six seconds of typing without a mistake fires nitro. It lasts until you make a typo or pause for a second and a half. Your rally car also slides through corners and throws up dust. Both are visual, so your position always comes from what you have typed. The sky and lighting follow the clock on your device. Add `?hour=22` to the address to preview another hour, from `0` to `24`.
+Six seconds of typing without a mistake fires nitro. It lasts until you make a typo or pause for a second and a half. Your rally car also slides through corners and throws up dust. Both are visual, so your position always comes from what you have typed. The sky and lighting follow the clock on your device through the day, and the evening look stays until sunrise. Add `?hour=18` to the address to preview another hour, from `0` to `24`.
 
 | Key | Action |
 | --- | --- |
@@ -34,7 +34,7 @@ Six seconds of typing without a mistake fires nitro. It lasts until you make a t
 3. Choose **Start** and begin typing after the three-second countdown. Everyone gets the same passage and stage.
 4. Check the results for finish order, time, net WPM, and accuracy. Choose **Race again** for a new passage and stage.
 
-![Night race with rally cars sliding through a corner and live standings for five drivers at the top left](docs/screenshots/multiplayer-race.jpg)
+![Evening race with rally cars sliding through a corner and live standings for five drivers at the top left](docs/screenshots/multiplayer-race.jpg)
 
 | Room lobby | Race results |
 | --- | --- |

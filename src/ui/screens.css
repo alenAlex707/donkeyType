@@ -24,7 +24,7 @@
 @media (max-height: 620px) { :root { --edge: 0.9rem; } }
 
 body > canvas { position: fixed; inset: 0; z-index: -1; }
-/* Shading the picture itself keeps white lettering readable at noon as well as at night. */
+/* Shading the picture itself keeps white lettering readable at noon as well as in the evening. */
 body::after {
   content: '';
   position: fixed;
