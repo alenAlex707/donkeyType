@@ -15,7 +15,6 @@ const fragmentShader = /* glsl */ `
   uniform vec3 cloud;
   uniform vec3 disc;
   uniform float discPower;
-  uniform float stars;
   uniform vec3 lightDirection;
   varying vec3 direction;
 
@@ -41,11 +40,6 @@ const fragmentShader = /* glsl */ `
     vec3 cloudColor = mix(cloud * 0.68, cloud, 0.35 + 0.65 * sunward);
     color = mix(color, cloudColor, smoothstep(0.5, 0.78, density) * smoothstep(0.02, 0.2, height) * 0.7);
 
-    // One star at most sits in each cell of a fine grid, hidden wherever there is cloud.
-    vec2 grid = ray.xz / (height + 0.35) * 90.0;
-    float sparkle = step(0.985, hash(floor(grid))) * (1.0 - smoothstep(0.05, 0.4, length(fract(grid) - 0.5)));
-    color += stars * sparkle * smoothstep(0.05, 0.3, height) * (1.0 - smoothstep(0.4, 0.6, density)) * 1.6;
-
     // Values above 1 are what the bloom pass turns into glow.
     color += disc * pow(sunward, 24.0) * discPower * 0.07;
     color += disc * discPower * smoothstep(0.9986, 0.9993, sunward);
@@ -56,9 +50,7 @@ const fragmentShader = /* glsl */ `
 `;
 
 export function createSky() {
-  const uniforms = {
-    discPower: { value: 1 }, stars: { value: 0 }, lightDirection: { value: new THREE.Vector3(0, 1, 0) },
-  };
+  const uniforms = { discPower: { value: 1 }, lightDirection: { value: new THREE.Vector3(0, 1, 0) } };
   for (const name of ['zenith', 'middle', 'horizon', 'cloud', 'disc']) uniforms[name] = { value: new THREE.Color() };
   const material = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, uniforms, side: THREE.BackSide, depthWrite: false, fog: false,
@@ -73,7 +65,6 @@ export function paintSky(sky, daylight) {
   const { uniforms } = sky.material;
   for (const name of ['zenith', 'middle', 'horizon', 'cloud', 'disc']) uniforms[name].value.copy(daylight[name]);
   uniforms.discPower.value = daylight.discPower;
-  uniforms.stars.value = daylight.stars;
   uniforms.lightDirection.value.copy(daylight.direction);
 }
 
