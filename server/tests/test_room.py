@@ -176,3 +176,25 @@ def test_invalid_keys_do_not_spend_the_typing_budget(room):
 
     assert player.finished
     assert len(player.engine.log) == 3
+
+
+def test_a_finish_is_final_even_after_others_leave(room):
+    players = [Player(name, name) for name in "abc"]
+    put_on_track(room, *players)
+    for key in "cat":
+        room.handle_key("a", key, 4_000)
+    room.leave("a")
+    for key, time in zip("cat", (4_000, 5_000, 6_000)):
+        room.handle_key("b", key, time)
+    room.leave("c")
+
+    result = room.finished_result(players[1])
+    assert result == {
+        "race_id": room.race_id, "passage_id": "cat", "finish_ms": 3_000,
+        "net_wpm": pytest.approx(18), "accuracy": 1, "place": 2, "drivers": 3,
+    }
+
+    room.tick(6_000)
+    assert room.start(7_000, 43)
+    assert room.race_id != result["race_id"]
+    assert players[1].place is None and room.driver_count == 1

@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from math import ceil
 from typing import Literal
+from uuid import uuid4
 
 from engine import Engine, get_accuracy, get_net_wpm, get_progress, handle_key, is_typing_key
 from keystroke_limit import KeystrokeBudget
@@ -25,6 +26,7 @@ class Player:
     engine: Engine | None = None
     key_budget: KeystrokeBudget | None = field(default=None, init=False)
     rate_limited_at_ms: float | None = field(default=None, init=False)
+    place: int | None = field(default=None, init=False)
 
     @property
     def finished(self) -> bool:
@@ -43,6 +45,10 @@ class Room:
     status: Literal["lobby", "countdown", "racing", "finished"] = field(default="lobby", init=False)
     passage: Passage | None = field(default=None, init=False)
     track_seed: int | None = field(default=None, init=False)
+    race_id: str | None = field(default=None, init=False)
+    # Counted here because players who leave drop out of `players` mid-race.
+    driver_count: int = field(default=0, init=False)
+    finish_count: int = field(default=0, init=False)
     race_start_ms: float | None = field(default=None, init=False)
     finished_at_ms: float | None = field(default=None, init=False)
 
@@ -60,12 +66,16 @@ class Room:
             return False
         self.passage = self.pick_passage()
         self.track_seed = track_seed
+        self.race_id = str(uuid4())
+        self.driver_count = len(self.players)
+        self.finish_count = 0
         self.race_start_ms = now_ms + COUNTDOWN_MS
         self.finished_at_ms = None
         for player in self.players.values():
             player.engine = Engine(self.passage.text)
             player.key_budget = KeystrokeBudget(self.race_start_ms)
             player.rate_limited_at_ms = None
+            player.place = None
         self.status = "countdown"
         return True
 
@@ -109,9 +119,24 @@ class Room:
         # Limit input before it can affect authoritative progress or finish time.
         if player.key_budget.allow(now_ms):
             handle_key(player.engine, key, now_ms)
+            if player.finished:
+                self.finish_count += 1
+                player.place = self.finish_count
             return None
         player.rate_limited_at_ms = now_ms
         return get_progress(player.engine)
+
+    def finished_result(self, player: Player) -> dict:
+        # Final as soon as the player crosses the line, whatever the others still do.
+        return {
+            "race_id": self.race_id,
+            "passage_id": self.passage.id,
+            "finish_ms": round(player.finish_time - self.race_start_ms),
+            "net_wpm": get_net_wpm(player.engine, player.finish_time),
+            "accuracy": get_accuracy(player.engine),
+            "place": player.place,
+            "drivers": self.driver_count,
+        }
 
     def snapshot(self, now_ms: float) -> list[dict]:
         stats_time = self.finished_at_ms if self.finished_at_ms is not None else now_ms
