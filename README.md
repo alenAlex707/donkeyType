@@ -56,7 +56,7 @@ The [replay module](src/engine/replay.js) turns a saved solo keystroke log into 
 
 ### Accounts
 
-Signing in with Google or GitHub is optional, and it carries your driver name to other devices. [Supabase](https://supabase.com/) handles sign-in and stores the name. The key in the web page is public, so [rules in the database](supabase/schema.sql) limit each player to their own row. The [privacy page](public/privacy.html) lists what is kept.
+Signing in with Google or GitHub is optional, and it carries your driver name to other devices. [Supabase](https://supabase.com/) handles sign-in and stores the name. The key in the web page is public, so [rules in the database](supabase/schema.sql) limit each player to their own row. When a signed-in player finishes a multiplayer race, the server saves the result to their account. Browsers can't write results, so nobody can make one up. The [privacy page](public/privacy.html) lists what is kept.
 
 ### Why multiplayer needs a server
 
@@ -86,7 +86,7 @@ The [server README](server/README.md) documents the exact message fields, room l
 | [Vercel](https://vercel.com/docs/frameworks/frontend/vite) | Serves the built frontend over HTTPS from the repo root. |
 | [FastAPI](https://fastapi.tiangolo.com/) and [Uvicorn](https://uvicorn.dev/) | Run the Python WebSocket app and keep track of active rooms, countdowns, progress, and results. |
 | [Render](https://render.com/docs/websocket) | Keeps the Python app reachable by browsers and provides its public secure WebSocket address. |
-| [Supabase](https://supabase.com/) | Runs optional sign-in and stores driver names. |
+| [Supabase](https://supabase.com/) | Runs optional sign-in and stores driver names and multiplayer results. |
 | [Google Fonts](https://fonts.google.com/) | Serves Overpass, a typeface based on road signs. System fonts take over if it is unreachable. |
 | Browser `localStorage` | Saves your name, solo personal bests, and the keystroke logs that power their ghosts. |
 | Node.js test runner and [pytest](https://docs.pytest.org/) | Run the JavaScript and Python test suites, including shared checks for typing behavior. |
@@ -100,6 +100,8 @@ The [server README](server/README.md) documents the exact message fields, room l
 ```sh
 uvicorn main:app --host 0.0.0.0 --port $PORT --workers 1
 ```
+
+To save multiplayer results, also set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as described in [Setting up accounts](supabase/README.md).
 
 One worker keeps room state in one process. Rooms are stored in memory and disappear when the service restarts. On the [free Render tier](https://render.com/docs/free), the first multiplayer join after a period of inactivity can take about a minute while the server wakes up. If the game shows **Disconnected**, give it a moment and use **Reload**. Solo play runs in the browser and is available independently.
 

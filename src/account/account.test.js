@@ -72,3 +72,10 @@ test('a failed delete is reported and leaves the player signed in', async () => 
   await assert.rejects(account.deleteAccount(), /offline/);
   assert.equal(signedOut, false);
 });
+
+test('a sign-in that cannot be read counts as a guest', async () => {
+  const tokenFor = (getSession) => createAccount({ auth: { getSession } }).getAccessToken();
+  assert.equal(await tokenFor(async () => ({ data: { session: { access_token: 'pass' } }, error: null })), 'pass');
+  assert.equal(await tokenFor(async () => ({ data: { session: null }, error: null })), null);
+  assert.equal(await tokenFor(async () => ({ data: {}, error: new Error('offline') })), null);
+});

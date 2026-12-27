@@ -21,7 +21,7 @@ const views = {
   `,
   confirmDelete: `
     <h2 id="account-title">Delete account?</h2>
-    <p>This removes your account and saved driver name for good. Best times in this browser stay.</p>
+    <p>This removes your account, driver name, and saved race results for good. Best times in this browser stay.</p>
     <div class="race-actions">
       <button type="button" data-action="home">Keep account</button>
       <button type="button" class="primary" data-action="delete">Delete for good</button>

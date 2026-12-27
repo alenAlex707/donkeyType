@@ -3,13 +3,15 @@ import json
 import random
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
+from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from results_store import ResultsStore, store_from_environment
 from room import Passage, Player, Room
 
 
@@ -18,7 +20,34 @@ NEW_ROOM = "new"
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
 EMPTY_ROOM_SECONDS = 120
-app = FastAPI()
+# asyncio only keeps weak references, so tasks nobody else holds could vanish midway.
+background_tasks: set[asyncio.Task] = set()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.store = store_from_environment()
+    yield
+    # Let the last results reach the database before the server goes away.
+    await asyncio.gather(*background_tasks, return_exceptions=True)
+    if app.state.store is not None:
+        await app.state.store.close()
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+def run_in_background(work: Coroutine) -> asyncio.Task:
+    task = asyncio.create_task(work)
+    background_tasks.add(task)
+    task.add_done_callback(background_tasks.discard)
+    return task
+
+
+async def save_result(store: ResultsStore, finding_user: asyncio.Task, result: dict) -> None:
+    user_id = await finding_user
+    if user_id is not None:
+        await store.save(user_id, result)
 
 
 def load_passages() -> tuple[Passage, ...]:
@@ -158,6 +187,8 @@ def read_message(text: str | None) -> dict:
 @app.websocket("/ws/{room_code}")
 async def race_socket(socket: WebSocket, room_code: str) -> None:
     await socket.accept()
+    store = app.state.store
+    finding_user = None
     live = None
     player_id = uuid4().hex
     try:
@@ -196,13 +227,19 @@ async def race_socket(socket: WebSocket, room_code: str) -> None:
                             "type": "welcome", "playerId": player_id, "roomCode": live.room.code,
                         })
                         await broadcast(live, room_state(live.room, now_ms()))
+                if store is not None and message.get("token") is not None:
+                    # Runs beside the race, so a slow answer never holds anyone up.
+                    finding_user = run_in_background(store.find_user(message["token"]))
             elif kind == "start" or kind == "key":
                 async with live.lock:
                     timestamp = now_ms()
                     if kind == "key":
+                        already_finished = player.finished
                         limited_progress = live.room.handle_key(player_id, message.get("key"), timestamp)
                         if limited_progress is not None:
                             await socket.send_json({"type": "rateLimited", "progress": limited_progress})
+                        if finding_user is not None and player.finished and not already_finished:
+                            run_in_background(save_result(store, finding_user, live.room.finished_result(player)))
                     else:
                         seed = random.getrandbits(32)
                         if seed == live.room.track_seed:

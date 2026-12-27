@@ -277,10 +277,14 @@ function mountMultiplayer(roomCode) {
   function joinRoom(name) {
     // Losing this only means the account keeps its older name, so it must not hold up the race.
     if (account) syncDriverName(account, { chosenHere: true }).catch(console.warn);
+    // The server uses this to save results. Give up on a slow answer rather than block the room.
+    const token = account && Promise.race([
+      account.getAccessToken(), new Promise((resolve) => setTimeout(resolve, 3000, null)),
+    ]);
     raceView.showConnection(roomCode === newRoom ? 'Creating room…' : 'Joining room…');
     try {
       client = connect(roomUrl(roomCode), {
-        onOpen: () => client.join(name),
+        onOpen: async () => client.join(name, await token),
         onWelcome: ({ playerId, roomCode: issuedCode }) => {
           localId = playerId;
           raceView.setRoomCode(issuedCode);

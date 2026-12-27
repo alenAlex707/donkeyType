@@ -13,6 +13,16 @@ uvicorn main:app --reload --port 8000
 On macOS or Linux, use the same commands with `python3 -m venv .venv` and
 `source .venv/bin/activate` for the virtual environment steps.
 
+## Saving results
+
+The server saves results only when `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are set.
+[Setting up accounts](../supabase/README.md) explains where to find them. Locally, put
+them in `server/.env`, which Git ignores, and start the server with that file:
+
+```powershell
+uvicorn main:app --reload --port 8000 --env-file .env
+```
+
 ## Tests
 
 Run `pytest` from `server/` with the virtual environment active. Run `npm test`
@@ -30,6 +40,7 @@ deleted two minutes after its last player disconnects.
 | Client message | Behavior |
 | --- | --- |
 | `{"type":"join","name":"Ada"}` | Join the lobby and receive `welcome` with your `playerId`. |
+| `{"type":"join","name":"Ada","token":"..."}` | The same, for a signed-in player. The server asks Supabase whose token it is. If it's valid, each race they finish is saved to their account. If not, they race as a guest. |
 | `{"type":"start"}` | Start a 3-second countdown. Any joined player can start from the lobby or start a rematch after the result. |
 | `{"type":"key","key":"a"}` | Send a single printable character, `Backspace`, or `Ctrl+Backspace` for word deletion. The server timestamps it and updates the player's engine during the race. |
 

@@ -218,3 +218,59 @@ def test_issued_codes_are_long_and_distinct():
     assert all(len(code) == main.CODE_LENGTH and set(code) <= set(main.CODE_ALPHABET) for code in codes)
     for code in codes:
         del main.rooms[code]
+
+
+class FakeStore:
+    def __init__(self):
+        self.saved = []
+
+    async def find_user(self, token):
+        return {"ada-pass": "ada"}.get(token)
+
+    async def save(self, user_id, result):
+        self.saved.append((user_id, result))
+
+    async def close(self):
+        pass
+
+
+def test_only_signed_in_finishers_are_saved(monkeypatch, emptied):
+    clock = [10_000]
+    store = FakeStore()
+    monkeypatch.setattr(main, "now_ms", lambda: clock[0])
+    monkeypatch.setattr(main, "PASSAGES", (Passage("test-cat", "cat"),))
+    monkeypatch.setattr(main, "store_from_environment", lambda: store)
+    joins = [
+        {"name": "Ada", "token": "ada-pass"},
+        {"name": "Ada", "token": "forged"},
+        {"name": "Ada"},
+    ]
+    with TestClient(main.app) as client, client.websocket_connect("/ws/new") as signed_in:
+        signed_in.send_json({"type": "join", **joins[0]})
+        code = signed_in.receive_json()["roomCode"]
+        with (
+            client.websocket_connect(f"/ws/{code}") as forger,
+            client.websocket_connect(f"/ws/{code}") as guest,
+        ):
+            for socket, join in zip((forger, guest), joins[1:]):
+                socket.send_json({"type": "join", **join})
+                assert socket.receive_json()["type"] == "welcome"
+            signed_in.send_json({"type": "start"})
+            receive_until(signed_in, state_with("countdown"))
+            clock[0] = 13_000
+            receive_until(signed_in, state_with("racing"))
+            for socket in (signed_in, forger, guest):
+                for key in "cat":
+                    socket.send_json({"type": "key", "key": key})
+            # Keys after the line must not save the race again.
+            signed_in.send_json({"type": "key", "key": "t"})
+            finished = receive_until(signed_in, lambda message: message["type"] == "finished")
+            assert "ada-pass" not in str(finished) and "token" not in str(finished)
+            guest.close()
+            forger.close()
+            signed_in.close()
+            assert emptied.wait(timeout=2)
+    main.expire_room(main.rooms[code])
+    [(user_id, result)] = store.saved
+    assert user_id == "ada"
+    assert result["passage_id"] == "test-cat" and result["drivers"] == 3

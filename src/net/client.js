@@ -66,7 +66,7 @@ export function connect(url, handlers) {
   }
 
   return {
-    join: (name) => send({ type: 'join', name }),
+    join: (name, token) => send({ type: 'join', name, token }),
     start: () => send({ type: 'start' }),
     key: (key) => send({ type: 'key', key }),
     close: () => socket.close(1000),

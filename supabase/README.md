@@ -2,7 +2,7 @@
 
 Sign-in is optional. Until the two settings in step 5 exist, the game hides it and works as before.
 
-Paste client secrets only into the Supabase dashboard. Never put them in this repository, in Vercel, or in a chat.
+Paste client secrets only into the Supabase dashboard. Never put them, or the secret key from step 6, in this repository, in Vercel, or in a chat.
 
 ## 1. Create the project
 
@@ -43,6 +43,19 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
 To turn it on for the live site, add the same two settings in Vercel and redeploy.
+
+## 6. Save multiplayer results
+
+1. In **SQL Editor**, run all of [race_results.sql](race_results.sql).
+2. In **Settings**, **API Keys**, create a new secret key just for the race server. It starts with `sb_secret_`. Having its own key means you can revoke it without affecting anything else.
+3. In Render, open the race server's **Environment** page and add `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+
+This key can read and change the whole database. Paste it only into Render and, to try it on your computer, into `server/.env`:
+
+```sh
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=sb_secret_...
+```
 
 ## Good to know
 

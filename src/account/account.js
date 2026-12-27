@@ -9,6 +9,15 @@ export function createAccount(client) {
     return unwrap(await client.auth.getSession()).session?.user ?? null;
   }
 
+  async function getAccessToken() {
+    // Never throws, because a player whose sign-in can't be read still races as a guest.
+    try {
+      return unwrap(await client.auth.getSession()).session?.access_token ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   function onUserChange(listener) {
     let current;
     client.auth.onAuthStateChange((event, session) => {
@@ -52,5 +61,7 @@ export function createAccount(client) {
     unwrap(await client.from('profiles').upsert({ id, driver_name: name }));
   }
 
-  return { getUser, onUserChange, signIn, signInFailed, signOut, deleteAccount, loadDriverName, saveDriverName };
+  return {
+    getUser, getAccessToken, onUserChange, signIn, signInFailed, signOut, deleteAccount, loadDriverName, saveDriverName,
+  };
 }
