@@ -1,0 +1,35 @@
+.account-button {
+  position: fixed;
+  top: calc(var(--edge) + 2.1rem);
+  left: var(--gutter);
+  height: 1.9rem;
+  text-shadow: var(--lift);
+  transition: opacity 250ms, border-color 120ms;
+}
+
+/* Fade with the rest of the menu, so only the race is on screen. */
+body:has(.caret.typing) .account-button:not(:hover, :focus-visible) { opacity: 0; }
+
+.account-dialog {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  padding: 2rem var(--gutter);
+  overflow: auto;
+  color: var(--text);
+  background: linear-gradient(90deg, rgb(var(--shade) / 92%), rgb(var(--shade) / 78%) 45%, rgb(var(--shade) / 40%));
+  font-size: 1.35rem;
+}
+
+.account-dialog[open] { display: grid; align-content: center; }
+.account-dialog::backdrop { background: none; }
+.account-dialog:focus { outline: none; }
+.account-dialog h2 { margin: 0; font: 900 clamp(2.6rem, 6.5vw, 5.5rem)/1.05 var(--ui); letter-spacing: -0.03em; }
+.account-dialog p { max-width: 34rem; margin: 0.6rem 0 0; overflow-wrap: anywhere; }
+.account-dialog .race-actions { flex-wrap: wrap; margin-top: 1.4rem; }
+.account-dialog a { color: var(--soft); font-size: 1.1rem; }
+.account-error { min-height: 1.4em; color: var(--error); }
+
+@media (max-width: 700px), (max-height: 620px) { .account-dialog { font-size: 1.1rem; } }
